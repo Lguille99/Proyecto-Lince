@@ -155,6 +155,12 @@ fun ChipModalidad(modalidad: Modalidad) {
 }
 
 @Composable
+fun ChipStatusPL(codigo: String?) {
+    val t = textos()
+    ChipSuave(if (codigo.isNullOrBlank()) t.unassigned else codigo)
+}
+
+@Composable
 fun EstadoVacio(
     titulo: String,
     mensaje: String,

@@ -27,6 +27,7 @@ import cl.apiavengers.lince.modelo.Servicio
 import cl.apiavengers.lince.ui.components.ChipEstadoServicio
 import cl.apiavengers.lince.ui.components.ChipIdioma
 import cl.apiavengers.lince.ui.components.ChipModalidad
+import cl.apiavengers.lince.ui.components.ChipStatusPL
 import cl.apiavengers.lince.ui.components.ChipSuave
 import cl.apiavengers.lince.ui.components.EstadoVacio
 import cl.apiavengers.lince.ui.components.LinceCard
@@ -46,7 +47,6 @@ fun ServiciosScreen(
     onBack: () -> Unit,
     onServicioClick: (String) -> Unit,
     onEquipoClick: () -> Unit,
-    onSouthbound: () -> Unit = {},
     onNavigateToInicio: () -> Unit = {},
     onNavigateToAgenda: () -> Unit = {},
     onNavigateToPerfil: () -> Unit = {}
@@ -55,6 +55,7 @@ fun ServiciosScreen(
     val t = textos()
     var filtro by remember { mutableStateOf<EstadoServicio?>(null) }
     var busqueda by remember { mutableStateOf("") }
+    var ayudaVisible by remember { mutableStateOf(false) }
     val usuario = estado.usuario
     val esCoord = vm.esCoordinador()
     val propios = remember(estado.servicios, usuario?.id, esCoord) {
@@ -114,8 +115,24 @@ fun ServiciosScreen(
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Button(onClick = onSouthbound, modifier = Modifier.fillMaxWidth()) {
-                Text(textoSouthbound("Consultar servicios Southbound", "Browse Southbound services"))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    t.servicesHelp,
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                IconButton(onClick = { ayudaVisible = true }) {
+                    Text(
+                        "?",
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
             }
             LinceSearchBar(
                 valor = busqueda,
@@ -164,6 +181,59 @@ fun ServiciosScreen(
                 TarjetaServicio(servicio, onClick = { onServicioClick(servicio.id) })
             }
         }
+        if (ayudaVisible) {
+            AyudaServiciosDialog(onCerrar = { ayudaVisible = false })
+        }
+    }
+}
+
+@Composable
+private fun AyudaServiciosDialog(onCerrar: () -> Unit) {
+    val t = textos()
+    AlertDialog(
+        onDismissRequest = onCerrar,
+        confirmButton = {
+            TextButton(onClick = onCerrar) { Text(t.accept) }
+        },
+        title = { Text(t.servicesHelpTitle) },
+        text = {
+            Column(
+                modifier = Modifier
+                    .heightIn(max = 420.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    t.servicesHelpIntro,
+                    fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                SeccionAyuda(t.servicesHelpPartsTitle, t.servicesHelpParts)
+                SeccionAyuda(t.servicesHelpStatesTitle, t.servicesHelpStates)
+                SeccionAyuda(t.servicesHelpAssignmentTitle, t.servicesHelpAssignment)
+            }
+        }
+    )
+}
+
+@Composable
+private fun SeccionAyuda(titulo: String, items: List<Pair<String, String>>) {
+    Text(
+        titulo,
+        fontSize = 14.sp,
+        fontWeight = FontWeight.Bold,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(top = 8.dp)
+    )
+    items.forEach { (clave, descripcion) ->
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(clave, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Text(
+                "· $descripcion",
+                fontSize = 13.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
     }
 }
 
@@ -204,12 +274,22 @@ private fun TarjetaServicio(servicio: Servicio, onClick: () -> Unit) {
                 ChipEstadoServicio(servicio.estado)
                 ChipModalidad(servicio.modalidad)
                 ChipIdioma(servicio.idiomaRequerido)
+                if (servicio.statusPL != null) ChipStatusPL(servicio.statusPL)
+            }
+            if (servicio.cliente.isNotBlank()) {
+                val reserva = if (servicio.reserva.isNotBlank()) " · ${servicio.reserva}" else ""
+                Text(
+                    "${servicio.cliente}$reserva",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
             if (servicio.almuerzoIncluido) {
                 Text(t.lunchIncluded, fontSize = 12.sp, color = MaterialTheme.colorScheme.secondary)
             }
+            val oficina = if (servicio.oficina.isNotBlank()) " · ${servicio.oficina}" else ""
             Text(
-                "${t.id} ${servicio.id}",
+                "${t.id} ${servicio.id}$oficina",
                 fontSize = 11.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
