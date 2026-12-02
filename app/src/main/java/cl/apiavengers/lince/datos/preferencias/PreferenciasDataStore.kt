@@ -39,7 +39,7 @@ class PreferenciasDataStore(context: Context) {
     }
 
     suspend fun registrarLlegadaConRevision(servicioId: String, motivo: String) {
-        datos.edit { set -> set[CLAVE_LLEGADAS_REVISION] = set[CLAVE_LLEGADAS_REVISION] + ("$servicioId:$motivo") }
+        datos.edit { set -> set[CLAVE_LLEGADAS_REVISION] = (set[CLAVE_LLEGADAS_REVISION] ?: emptySet()) + ("$servicioId:$motivo") }
     }
 
     suspend fun listarLlegadasPendientes(): List<Pair<String, String>> {

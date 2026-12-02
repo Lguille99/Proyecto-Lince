@@ -25,12 +25,15 @@ import cl.apiavengers.lince.modelo.LlegadaEnRevisionUi
 import cl.apiavengers.lince.modelo.LinceUiState
 import cl.apiavengers.lince.modelo.MotivoRevision
 import cl.apiavengers.lince.modelo.ResultadoCheckIn
+import cl.apiavengers.lince.modelo.Rol
 import cl.apiavengers.lince.modelo.Servicio
 import cl.apiavengers.lince.modelo.Ubicacion
 import cl.apiavengers.lince.modelo.Usuario
 import cl.apiavengers.lince.ui.idioma.PreferenciaIdioma
 import org.json.JSONObject
 import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.UUID
@@ -248,12 +251,12 @@ fun registrarCheckIn(
         var resultado: ResultadoCheckIn? = null
         val eventoClienteId = UUID.randomUUID().toString()
         val capturadoEn = Instant.now().atZone(ZoneId.of("UTC")).format(DateTimeFormatter.ISO_INSTANT)
+        val exitoBase = t.msgCheckinRegistered
         accionLocal(
-            exito = t.msgCheckinRegistered,
+            exito = exitoBase,
             operacion = OperacionPendiente(
                 TipoOperacionSync.CHECK_IN,
                 servicioId,
-                "Check-in $servicioId · $ubicacion",
                 detalle = JSONObject().put("lat", posicion?.latitud ?: 0)
                     .put("lng", posicion?.longitud ?: 0)
                     .put("precisionM", posicion?.precisionMetros ?: 0)
@@ -466,7 +469,7 @@ fun registrarCheckIn(
         exito: String,
         operacion: OperacionPendiente? = null,
         mensajeExito: (() -> String)? = null,
-        bloque: (RepositorioLince, Usuario) -> Usuario
+        bloque: suspend (RepositorioLince, Usuario) -> Usuario
     ) {
         val actual = _uiState.value
         if (actual.cargando) return
@@ -525,8 +528,8 @@ fun registrarCheckIn(
                     cola.contar()
                 }
                 if (token != sesion) return@launch
-                if (servicioIdConRevision != null) {
-                    preferencias.limpiarLlegadaConRevision(servicioIdConRevision)
+                servicioIdConRevision?.let { revision ->
+                    preferencias.limpiarLlegadaConRevision(revision)
                     servicioIdConRevision = null
                     viewModelScope.launch {
                         val pares = prefs.listarLlegadasPendientes()
@@ -627,13 +630,6 @@ fun registrarCheckIn(
                 // Error silencioso
             }
         }
-    }
-
-    private fun mensajeError(error: Exception): String = when {
-        error is IllegalArgumentException || error is IllegalStateException -> {
-            PreferenciaIdioma.traducir(error.message) ?: t.msgOperationFailed
-        }
-        else -> t.msgDataAccessFailed
     }
 
     private companion object {
