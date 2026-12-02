@@ -15,7 +15,7 @@ object Db {
         File(Config.rutaDb).absoluteFile.parentFile?.mkdirs()
         usar { conexion ->
             // Migración segura: solo agrega columnas que falten
-            migrarColumnasHitos(conexion)
+            conexion.migrarColumnasHitos()
             Esquema.ddl.forEach { sql ->
                 conexion.createStatement().use { it.execute(sql) }
             }
@@ -27,13 +27,13 @@ object Db {
 
     fun Connection.migrarColumnasHitos() {
         // Obtener nombres de columnas existentes usando createStatement
-        val stmt = createStatement().use { rs ->
-            rs.executeQuery("PRAGMA table_info(hitos)")
-            rs
-        }
-        val columnasExistentes = mutableSetOf()
-        while (stmt.next()) {
-            columnasExistentes.add(stmt.getString(1)?.toLowerCase() ?: "")
+        val columnasExistentes = mutableSetOf<String>()
+        createStatement().use { st ->
+            st.executeQuery("PRAGMA table_info(hitos)").use { rs ->
+                while (rs.next()) {
+                    columnasExistentes.add(rs.getString("name")?.lowercase() ?: "")
+                }
+            }
         }
 
         // Columnas nuevas que pueden faltar
@@ -51,9 +51,9 @@ object Db {
         // Agregar solo las que no existen
         necesarias.filter { !columnasExistentes.contains(it) }.forEach { col ->
             when (col) {
-                "origen_offline" -> execute("ALTER TABLE hitos ADD COLUMN origen_offline INTEGER NOT NULL DEFAULT 0")
-                "estado_revision" -> execute("ALTER TABLE hitos ADD COLUMN estado_revision TEXT NOT NULL DEFAULT 'OK'")
-                else -> execute("ALTER TABLE hitos ADD COLUMN $columna TEXT")
+                "origen_offline" -> createStatement().use { it.execute("ALTER TABLE hitos ADD COLUMN origen_offline INTEGER NOT NULL DEFAULT 0") }
+                "estado_revision" -> createStatement().use { it.execute("ALTER TABLE hitos ADD COLUMN estado_revision TEXT NOT NULL DEFAULT 'OK'") }
+                else -> createStatement().use { it.execute("ALTER TABLE hitos ADD COLUMN $col TEXT") }
             }
         }
     }

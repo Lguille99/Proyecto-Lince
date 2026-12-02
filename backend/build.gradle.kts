@@ -29,4 +29,8 @@ dependencies {
     implementation("ch.qos.logback:logback-classic:1.5.18")
     testImplementation("io.ktor:ktor-server-test-host:$ktor")
     testImplementation(kotlin("test-junit"))
+
+tasks.withType<Test> {
+    environment("JWT_SECRET", "test-only-jwt-secret-para-unit-tests-32b")
+}
 }

@@ -3,11 +3,13 @@ package cl.apiavengers.lince.backend
 import cl.apiavengers.lince.backend.dominio.Reglas
 import cl.apiavengers.lince.backend.db.Db
 import cl.apiavengers.lince.backend.db.Esquema
+import cl.apiavengers.lince.backend.db.consultar
 import java.time.Instant
 import java.time.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 class ReglasTest {
@@ -90,17 +92,18 @@ class ReglasTest {
 class EsquemaTest {
     @Test
     fun `migracion idempotente agrega columnas nuevas a hitos`() {
-        val db = Db.inicializar()
+        Db.inicializar()
         // Verificar que las columnas existen después de la inicialización
-        val columnas = Db.usar { conexion ->
-            conexion.createStatement().use { rs ->
-                rs.executeQuery("PRAGMA table_info(hitos)")
-                rs
+        val nombres = Db.usar { conexion ->
+            val resultado = mutableSetOf<String>()
+            conexion.createStatement().use { st ->
+                st.executeQuery("PRAGMA table_info(hitos)").use { rs ->
+                    while (rs.next()) {
+                        resultado.add(rs.getString("name")?.lowercase() ?: "")
+                    }
+                }
             }
-        }
-        val nombres = mutableSetOf<String>()
-        while ( columnas.next() ) {
-            nombres.add(columnas.getString(1)?.toLowerCase() ?: "")
+            resultado
         }
         assertTrue(nombres.contains("evento_cliente_id"), "Falta evento_cliente_id")
         assertTrue(nombres.contains("capturado_en"), "Falta capturado_en")
@@ -118,9 +121,8 @@ class EsquemaTest {
         // Se asume que la base de datos ya fue inicializada con la migración
         val existente = Db.usar { conexion ->
             conexion.consultar(
-                "SELECT count(*) FROM hitos WHERE evento_cliente_id = 'test-id'",
-                {}
-            ) { rs -> rs.getInt(1) }
+                "SELECT count(*) FROM hitos WHERE evento_cliente_id = 'test-id'"
+            ) { rs -> rs.getInt(1) }.firstOrNull() ?: 0
         }
         assertEquals(0, existente)
     }
