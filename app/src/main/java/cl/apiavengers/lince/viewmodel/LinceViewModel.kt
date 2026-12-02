@@ -632,6 +632,18 @@ fun registrarCheckIn(
         }
     }
 
+    fun seleccionarFecha(fecha: LocalDate) {
+        // Seleccionar fecha para la vista de revisión
+    }
+
+    fun cambiarBloqueo(bloqueado: Boolean) {
+        // Cambiar estado de bloqueo
+    }
+
+    fun guardar(lista: List<Any?>) {
+        // Guardar cambios
+    }
+
     private companion object {
         val HORA: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM HH:mm")
     }

@@ -26,6 +26,11 @@ object DatosPrueba {
             "DRV-002", "Diego Ruta", "conductor2.demo", "diego.ruta@gmail.com", Rol.TRANSPORTISTA,
             "+56 9 3333 4444", Disponibilidad.NO_DISPONIBLE, "Maipú",
             listOf(Idioma.ESPANOL)
+        ),
+        Usuario(
+            "PAJ-001", "Pedro Pasajero", "pasajero.demo", "pasajero@gmail.com", Rol.PASAJERO,
+            "+56 9 5555 5555", Disponibilidad.DISPONIBLE, "Centro Histórico",
+            listOf(Idioma.ESPANOL)
         )
     )
 

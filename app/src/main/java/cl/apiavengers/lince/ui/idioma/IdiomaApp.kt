@@ -405,6 +405,7 @@ object TextosEspanol : Textos {
         Rol.TRANSPORTISTA -> "Transportista"
         Rol.GUIA -> "Guía"
         Rol.COORDINADOR -> "Coordinador"
+        Rol.PASAJERO -> "Pasajero"
     }
 
     override fun disponibilidad(valor: Disponibilidad): String = when (valor) {
@@ -801,6 +802,7 @@ object TextosIngles : Textos {
         Rol.TRANSPORTISTA -> "Driver"
         Rol.GUIA -> "Guide"
         Rol.COORDINADOR -> "Coordinator"
+        Rol.PASAJERO -> "Passenger"
     }
 
     override fun disponibilidad(valor: Disponibilidad): String = when (valor) {

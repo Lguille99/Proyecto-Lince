@@ -93,7 +93,10 @@ data class CheckInRequest(
     val lat: Double,
     val lng: Double,
     val precisionM: Double? = null,
-    val observaciones: String? = null
+    val observaciones: String? = null,
+    val eventoClienteId: String? = null,
+    val capturadoEn: String? = null,
+    val origenOffline: Boolean = false
 )
 
 @Serializable

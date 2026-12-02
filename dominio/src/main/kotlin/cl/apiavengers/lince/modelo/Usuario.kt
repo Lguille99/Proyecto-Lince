@@ -1,7 +1,7 @@
 package cl.apiavengers.lince.modelo
 
 enum class Rol(val etiqueta: String) {
-    TRANSPORTISTA("Transportista"), GUIA("Guía"), COORDINADOR("Coordinador")
+    TRANSPORTISTA("Transportista"), GUIA("Guía"), COORDINADOR("Coordinador"), PASAJERO("Pasajero")
 }
 
 enum class Disponibilidad(val etiqueta: String) {

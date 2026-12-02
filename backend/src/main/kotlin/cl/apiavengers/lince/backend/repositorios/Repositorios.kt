@@ -254,22 +254,36 @@ object HitosRepo {
         lat: Double?,
         lng: Double?,
         precisionM: Double?,
-        distanciaM: Double?,
-        ocurridoEn: String,
-        observaciones: String?,
-        motivoRechazo: String?,
-        requestId: String?
+        distanciaM: Double? = null,
+        ocurridoEn: String? = null,
+        observaciones: String? = null,
+        motivoRechazo: String? = null,
+        requestId: String? = null,
+        eventoClienteId: String? = null,
+        capturadoEn: String? = null,
+        origenOffline: Int = 0,
+        estadoRevision: String = "OK",
+        motivosRevision: String? = null
     ): HitoDto {
         Db.usar { conexion ->
             conexion.actualizar(
                 "INSERT INTO hitos (id, servicio_id, geocerca_id, usuario_id, tipo, lat, lng, precision_m, " +
-                    "distancia_m, ocurrido_en, observaciones, motivo_rechazo, request_id, estado_sync, creado_en) " +
-                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'SYNCED', ?)",
+                    "distancia_m, evento_cliente_id, capturado_en, origen_offline, estado_revision, " +
+                    "motivos_revision, creado_en) " +
+                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 id, servicioId, geocercaId, usuarioId, tipo.uppercase(), lat, lng, precisionM,
-                distanciaM, ocurridoEn, observaciones, motivoRechazo, requestId, Instant.now().toString()
+                distanciaM, eventoClienteId, capturadoEn ?: ocurridoEn, origenOffline, estadoRevision,
+                motivosRevision, Instant.now().toString()
             )
         }
         return buscar(id)!!
+    }
+
+    fun existeTipo(servicioId: String, tipo: String): Boolean = Db.usar { conexion ->
+        conexion.consultar(
+            "SELECT 1 FROM hitos WHERE servicio_id = ? AND tipo = ? LIMIT 1",
+            servicioId, tipo.uppercase()
+        ) { true }.isNotEmpty()
     }
 
     fun actualizar(
@@ -301,23 +315,8 @@ object HitosRepo {
         conexion.consultarUno(
             "SELECT * FROM hitos WHERE servicio_id = ? AND request_id = ?",
             servicioId, requestId
-        ) { fila ->
-            fila(
-                id = fila.getString("id"),
-                servicioId = fila.getString("servicio_id"),
-                geocercaId = fila.getString("geocerca_id"),
-                usuarioId = fila.getString("usuario_id"),
-                tipo = fila.getString("tipo"),
-                lat = fila.getDouble("lat").takeUnless { fila.wasNull() },
-                lng = fila.getDouble("lng").takeUnless { fila.wasNull() },
-                precisionM = fila.getDouble("precision_m").takeUnless { fila.wasNull() },
-                distanciaM = fila.getDouble("distancia_m").takeUnless { fila.wasNull() },
-                ocurridoEn = fila.getString("ocurrido_en"),
-                observaciones = fila.getString("observaciones"),
-                motivoRechazo = fila.getString("motivo_rechazo"),
-                requestId = fila.getString("request_id"),
-                estadoSync = fila.getString("estado_sync")
-            )
+        ) { rs ->
+            fila(rs)
         }
     }
 
@@ -332,26 +331,8 @@ object HitosRepo {
         conexion.consultarUno(
             "SELECT * FROM hitos WHERE servicio_id = ? AND evento_cliente_id = ?",
             servicioId, eventoClienteId
-        ) { fila ->
-            fila(
-                id = fila.getString("id"),
-                servicioId = fila.getString("servicio_id"),
-                geocercaId = fila.getString("geocerca_id"),
-                usuarioId = fila.getString("usuario_id"),
-                tipo = fila.getString("tipo"),
-                lat = fila.getDouble("lat").takeUnless { fila.wasNull() },
-                lng = fila.getDouble("lng").takeUnless { fila.wasNull() },
-                precisionM = fila.getDouble("precision_m").takeUnless { fila.wasNull() },
-                distanciaM = fila.getDouble("distancia_m").takeUnless { fila.wasNull() },
-                eventoClienteId = fila.getString("evento_cliente_id"),
-                capturadoEn = fila.getString("capturado_en"),
-                origenOffline = fila.getInt("origen_offline"),
-                estadoRevision = fila.getString("estado_revision"),
-                motivosRevision = fila.getString("motivos_revision"),
-                revisadoPor = fila.getString("revisado_por"),
-                revisadoEn = fila.getString("revisado_en"),
-                notaRevision = fila.getString("nota_revision")
-            )
+        ) { rs ->
+            fila(rs)
         }
     }
 
@@ -372,8 +353,10 @@ object HitosRepo {
     fun listarRevisiones(estado: String?, servicioId: String?): List<HitoDto> = Db.usar { conexion ->
         val condiciones = mutableListOf<String>()
         val parametros = mutableListOf<Any?>()
-        estado !== "TODOS" && estado !== null ? condiciones += "estado_revision = ?" : null
-        estado?.let { parametros += it.uppercase() }
+        if (estado != null && estado != "TODOS") {
+            condiciones += "estado_revision = ?"
+            parametros += estado.uppercase()
+        }
         servicioId?.let { condiciones += "servicio_id = ?"; parametros += it }
         val filtro = if (condiciones.isEmpty()) "" else "WHERE " + condiciones.joinToString(" AND ")
         conexion.consultar("SELECT * FROM hitos $filtro ORDER BY revisado_en DESC, creado_en DESC", *parametros.toTypedArray()) { fila ->

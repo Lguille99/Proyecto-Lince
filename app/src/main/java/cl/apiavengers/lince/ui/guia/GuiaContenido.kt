@@ -109,6 +109,26 @@ private fun guionEspanol(rol: Rol): GuionGuia = when (rol) {
             )
         )
     )
+    Rol.PASAJERO -> GuionGuia(
+        rol,
+        listOf(
+            PasoGuia(
+                ObjetivosGuia.USER_RESUMEN,
+                "Bienvenido",
+                "Este es un servicio de solo lectura. Tu rol es pasajero."
+            ),
+            PasoGuia(
+                ObjetivosGuia.USER_PROXIMO,
+                "Tu próximo servicio",
+                "Toca esta tarjeta para ver los detalles. Cuando llegues al punto de encuentro, podrás marcar que ya llegaste."
+            ),
+            PasoGuia(
+                ObjetivosGuia.USER_SERVICIOS,
+                "Todos tus servicios",
+                "Con este botón ves la lista completa y puedes confirmar o rechazar lo que te asignan."
+            )
+        )
+    )
 }
 
 private fun guionIngles(rol: Rol): GuionGuia = when (rol) {
@@ -186,6 +206,26 @@ private fun guionIngles(rol: Rol): GuionGuia = when (rol) {
                 ObjetivosGuia.COORD_SYNC,
                 "Keep everything up to date",
                 "When you have signal, tap this button to update services. If there is no signal, your data stays saved here and is sent automatically when the signal returns."
+            )
+        )
+    )
+    Rol.PASAJERO -> GuionGuia(
+        rol,
+        listOf(
+            PasoGuia(
+                ObjetivosGuia.USER_RESUMEN,
+                "Welcome",
+                "This is a read-only service. Your role is passenger."
+            ),
+            PasoGuia(
+                ObjetivosGuia.USER_PROXIMO,
+                "Your next service",
+                "Tap this card to see the details. When you arrive at the meeting point, you can mark that you have arrived."
+            ),
+            PasoGuia(
+                ObjetivosGuia.USER_SERVICIOS,
+                "All your services",
+                "Use this button to see the full list and confirm or decline what you are assigned."
             )
         )
     )

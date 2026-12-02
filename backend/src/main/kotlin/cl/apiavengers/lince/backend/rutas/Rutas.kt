@@ -37,6 +37,7 @@ import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.delete
 import io.ktor.server.routing.get
+import io.ktor.server.routing.patch
 import io.ktor.server.routing.post
 import io.ktor.server.routing.put
 import io.ktor.server.routing.route
@@ -159,7 +160,7 @@ private fun Route.rutaHitos() {
 
 post("/hitos/check-in") {
         val principal = call.exigirRol(RolApi.GUIA, RolApi.TRANSPORTISTA)
-        val request = call.receive<CheckInRequest>
+        val request = call.receive<CheckInRequest>()
         val idempotencyKey = call.request.headers["Idempotency-Key"]?.takeIf { it.isNotBlank() }
 
         // 1. Idempotencia por eventoClienteId (si viene informado)
@@ -176,7 +177,13 @@ post("/hitos/check-in") {
             ?: throw ApiError(HttpStatusCode.NotFound, "SERVICIO_NO_ENCONTRADO", "Servicio no encontrado.")
         if (servicio.estado.uppercase() == "CANCELADO") {
             IncidenciasRepo.crear(
-                nuevoId(), request.servicioId, principal.id,
+                nuevoId(),
+                IncidenciaRequest(
+                    servicioId = request.servicioId,
+                    categoria = "CHECK_IN_RECHAZADO",
+                    descripcion = "Intento de check-in en servicio cancelado"
+                ),
+                principal.id,
                 Instant.now().toString()
             )
             throw ApiError(
@@ -186,7 +193,13 @@ post("/hitos/check-in") {
         }
         if (!ServiciosRepo.estaAsignado(request.servicioId, principal.id)) {
             IncidenciasRepo.crear(
-                nuevoId(), request.servicioId, principal.id,
+                nuevoId(),
+                IncidenciaRequest(
+                    servicioId = request.servicioId,
+                    categoria = "CHECK_IN_RECHAZADO",
+                    descripcion = "Intento de check-in sin asignación"
+                ),
+                principal.id,
                 Instant.now().toString()
             )
             throw ApiError(HttpStatusCode.Forbidden, "SIN_ASIGNACION", "No estás asignado a este servicio.")
@@ -226,7 +239,7 @@ post("/hitos/check-in") {
         // Determinar estado de revisión y motivos
         val requiereRevision = distancia > geocerca.radioM || !Reglas.precisionGpsSuficiente(request.precisionM) || !esPuntual || request.origenOffline
         val estadoRevision = if (requiereRevision) "REQUIERE_REVISION" else "OK"
-        val motivosRevision: List<String> = mutableListOf()
+        val motivosRevision = mutableListOf<String>()
         if (distancia > geocerca.radioM) motivosRevision.add("FUERA_DE_GEOCERCA")
         if (!Reglas.precisionGpsSuficiente(request.precisionM)) motivosRevision.add("PRECISION_BAJA")
         if (!esPuntual) motivosRevision.add("ATRASO")
@@ -537,7 +550,7 @@ private fun Route.rutaCoordinacion() {
     }
 
     patch("/coordinacion/hitos/{hitoId}/revision") {
-        call.exigirRol(RolApi.COORDINACION)
+        val principal = call.exigirRol(RolApi.COORDINACION)
         val hitoId = call.idParametro()
         val hitoExistente = HitosRepo.buscar(hitoId)
             ?: throw ApiError(HttpStatusCode.NotFound, "HITO_NO_ENCONTRADO", "Hito no encontrado.")

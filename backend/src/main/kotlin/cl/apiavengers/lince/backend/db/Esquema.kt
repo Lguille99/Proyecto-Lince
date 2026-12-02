@@ -76,7 +76,7 @@ object Esquema {
         )
         """.trimIndent(),
         "CREATE UNIQUE INDEX IF NOT EXISTS ux_hitos_evento_cliente ON hitos(evento_cliente_id) WHERE evento_cliente_id IS NOT NULL",
-        "CREATE INDEX IF NOT EXISTS ix_hitos_servicio ON hitos(servicio_id, ocurrido_en DESC)",
+        "CREATE INDEX IF NOT EXISTS ix_hitos_servicio ON hitos(servicio_id, capturado_en DESC)",
         """
         CREATE TABLE IF NOT EXISTS disponibilidad (
             id TEXT PRIMARY KEY,
