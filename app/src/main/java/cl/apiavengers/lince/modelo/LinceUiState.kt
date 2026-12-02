@@ -3,6 +3,14 @@ package cl.apiavengers.lince.modelo
 import androidx.compose.runtime.Immutable
 
 @Immutable
+data class LlegadaEnRevisionUi(
+    val hitoId: String? = null,
+    val servicioId: String,
+    val nombreServicio: String,
+    val motivo: MotivoRevision
+)
+
+@Immutable
 data class LinceUiState(
     val usuario: Usuario? = null,
     val servicios: List<Servicio> = emptyList(),
@@ -16,5 +24,7 @@ data class LinceUiState(
     val ultimaSincronizacion: String? = null,
     val conectado: Boolean = true,
     val pendientesSincronizar: Int = 0,
-    val sincronizando: Boolean = false
+    val sincronizando: Boolean = false,
+    val checkInsConRevision: Int = 0,
+    val llegadasEnRevision: List<LlegadaEnRevisionUi> = emptyList()
 )

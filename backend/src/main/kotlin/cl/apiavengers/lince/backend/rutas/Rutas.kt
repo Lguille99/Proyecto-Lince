@@ -1,6 +1,7 @@
 package cl.apiavengers.lince.backend.rutas
 
 import cl.apiavengers.lince.backend.dominio.Reglas
+import cl.apiavengers.lince.backend.modelo.ResolverRevisionRequest
 import cl.apiavengers.lince.backend.modelo.ActualizarHitoRequest
 import cl.apiavengers.lince.backend.modelo.ActualizarIncidenciaRequest
 import cl.apiavengers.lince.backend.modelo.ActualizarUsuarioRequest
@@ -160,6 +161,17 @@ post("/hitos/check-in") {
         val principal = call.exigirRol(RolApi.GUIA, RolApi.TRANSPORTISTA)
         val request = call.receive<CheckInRequest>
         val idempotencyKey = call.request.headers["Idempotency-Key"]?.takeIf { it.isNotBlank() }
+
+        // 1. Idempotencia por eventoClienteId (si viene informado)
+        if (request.eventoClienteId != null && request.eventoClienteId.isNotBlank()) {
+            if (HitosRepo.existePorEventoCliente(request.servicioId, request.eventoClienteId)) {
+                val hitoExistente = HitosRepo.buscarPorEventoCliente(request.servicioId, request.eventoClienteId)
+                    ?: throw ApiError(HttpStatusCode.InternalServerError, "ERROR_INTERNO", "No se pudo recuperar el hito idempotente.")
+                call.respond(HttpStatusCode.OK, hitoExistente!!)
+                return@post
+            }
+        }
+
         val servicio = ServiciosRepo.buscar(request.servicioId)
             ?: throw ApiError(HttpStatusCode.NotFound, "SERVICIO_NO_ENCONTRADO", "Servicio no encontrado.")
         if (servicio.estado.uppercase() == "CANCELADO") {
@@ -171,12 +183,6 @@ post("/hitos/check-in") {
                 HttpStatusCode.Conflict, "SERVICIO_CANCELADO",
                 "No se puede registrar check-in en un servicio cancelado."
             )
-        }
-        if (idempotencyKey != null && HitosRepo.existePorRequestId(request.servicioId, idempotencyKey)) {
-            val hitoExistente = HitosRepo.buscarPorRequestId(request.servicioId, idempotencyKey)
-                ?: throw ApiError(HttpStatusCode.InternalServerError, "ERROR_INTERNO", "No se pudo recuperar el check-in idempotente.")
-            call.respond(HttpStatusCode.OK, hitoExistente!!)
-            return@post
         }
         if (!ServiciosRepo.estaAsignado(request.servicioId, principal.id)) {
             IncidenciasRepo.crear(
@@ -190,40 +196,42 @@ post("/hitos/check-in") {
         }
         val geocerca = GeocercasRepo.paraServicio(request.servicioId, request.geocercaId)
             ?: throw ApiError(HttpStatusCode.UnprocessableEntity, "GEOCERCA_NO_DEFINIDA", "El servicio no tiene geocerca configurada.")
+        // Validación básica de coordenadas
+        if (request.lat == null || request.lng == null || request.lat !in -90.0..90.0 || request.lng !in -180.0..180.0) {
+            throw ApiError(HttpStatusCode.UnprocessableEntity, "COORDENADAS_REQUERIDAS", "Latitud y longitud deben estar en rangos válidos.")
+        }
         val distancia = Reglas.distanciaMetros(request.lat, request.lng, geocerca.lat, geocerca.lng)
+        // Validación de geocerca: si está fuera, igualmente se guarda hito con REQUIERE_REVISION (no error 422)
         if (distancia > geocerca.radioM) {
-            IncidenciasRepo.crear(
-                nuevoId(), request.servicioId, principal.id,
-                Instant.now().toString()
-            )
-            throw ApiError(
-                HttpStatusCode.UnprocessableEntity, "FUERA_DE_GEOCERCA",
-                "Estás a ${distancia.roundToInt()} m del punto; el radio permitido es ${geocerca.radioM} m."
-            )
+            // Fuera de geocerca: se registra pero marcará revisión
         }
+        // Validación de precisión GPS: si es baja, igualmente se guarda con REQUIERE_REVISION
         if (!Reglas.precisionGpsSuficiente(request.precisionM)) {
-            IncidenciasRepo.crear(
-                nuevoId(), request.servicioId, principal.id,
-                Instant.now().toString()
-            )
-            throw ApiError(
-                HttpStatusCode.UnprocessableEntity, "PRECISION_GPS_INSUFICIENTE",
-                "La precisión GPS debe ser de como máximo ${Reglas.PRECISION_GPS_MAXIMA_M} m."
-            )
+            // Baja precisión: se registra pero marcará revisión
         }
-        val ahora = Instant.now()
+        // Usar capturadoEn si viene, sino reloj servidor
+        val ahoraServidor = Instant.now()
+        val capturadoEn: Instant = when {
+            request.capturadoEn != null && request.capturadoEn.isNotBlank() -> {
+                try { Reglas.parsearInstante(request.capturadoEn) } catch (_: Exception) { ahoraServidor }
+            }
+            else -> ahoraServidor
+        }
+        // Validación de puntualidad respecto al pickup
         val pickup = Reglas.parsearInstante(servicio.fechaHoraPickup)
-        if (!Reglas.esPuntual(pickup, ahora)) {
-            IncidenciasRepo.crear(
-                nuevoId(), request.servicioId, principal.id,
-                Instant.now().toString()
-            )
-            throw ApiError(
-                HttpStatusCode.UnprocessableEntity, "CHECK_IN_TARDIO",
-                "El check-in debe registrarse al menos ${Reglas.MINUTOS_PUNTUALIDAD} minutos antes del pickup " +
-                    "(${Reglas.minutosDeTardanza(pickup, ahora)} min de tardancia)."
-            )
+        val esPuntual = !ahoraServidor.isAfter(Reglas.limitePuntual(pickup))
+        if (!esPuntual) {
+            // Atraso: se guarda hito igual con REQUIERE_REVISION
         }
+        // Determinar estado de revisión y motivos
+        val requiereRevision = distancia > geocerca.radioM || !Reglas.precisionGpsSuficiente(request.precisionM) || !esPuntual || request.origenOffline
+        val estadoRevision = if (requiereRevision) "REQUIERE_REVISION" else "OK"
+        val motivosRevision: List<String> = mutableListOf()
+        if (distancia > geocerca.radioM) motivosRevision.add("FUERA_DE_GEOCERCA")
+        if (!Reglas.precisionGpsSuficiente(request.precisionM)) motivosRevision.add("PRECISION_BAJA")
+        if (!esPuntual) motivosRevision.add("ATRASO")
+        if (request.origenOffline) motivosRevision.add("SINCRONIZADO_OFFLINE")
+        // Persistir el hito con los nuevos campos
         val hitoRequestId = idempotencyKey ?: call.callId
         val hito = HitosRepo.crear(
             id = nuevoId(),
@@ -234,12 +242,15 @@ post("/hitos/check-in") {
             lat = request.lat,
             lng = request.lng,
             precisionM = request.precisionM,
-            distanciaM = distancia,
-            ocurridoEn = ahora.toString(),
-            observaciones = request.observaciones?.trim()?.takeIf { it.isNotEmpty() },
+            eventoClienteId = request.eventoClienteId,
+            capturadoEn = request.capturadoEn?.toString() ?: ahoraServidor.toString(),
+            origenOffline = if (request.origenOffline) 1 else 0,
+            estadoRevision = estadoRevision,
+            motivosRevision = motivosRevision.joinToString(", "),
             motivoRechazo = null,
             requestId = hitoRequestId
         )
+        // Si es idempotente por eventoClienteId ya hubiéramos retornado arriba; si no, 201 creado
         call.respond(HttpStatusCode.Created, hito)
     }
 
@@ -516,6 +527,33 @@ private fun Route.rutaCoordinacion() {
         val posicion = HitosRepo.ultimaPosicion(servicioId)
             ?: throw ApiError(HttpStatusCode.NotFound, "SIN_POSICION", "No hay posición reportada en un servicio activo.")
         call.respond(posicion)
+    }
+
+    get("/coordinacion/revisiones") {
+        call.exigirRol(RolApi.COORDINACION)
+        val estado = call.request.queryParameters["estado"] ?: "REQUIERE_REVISION"
+        val servicioId = call.request.queryParameters["servicioId"]
+        call.respond(HitosRepo.listarRevisiones(estado, servicioId))
+    }
+
+    patch("/coordinacion/hitos/{hitoId}/revision") {
+        call.exigirRol(RolApi.COORDINACION)
+        val hitoId = call.idParametro()
+        val hitoExistente = HitosRepo.buscar(hitoId)
+            ?: throw ApiError(HttpStatusCode.NotFound, "HITO_NO_ENCONTRADO", "Hito no encontrado.")
+        val request = call.receive<ResolverRevisionRequest>()
+        when (request.decision) {
+            "APROBADO", "OBSERVADO", "RECHAZADO" -> {}
+            else -> throw ApiError(HttpStatusCode.UnprocessableEntity, "DECISION_INVALIDA", "La decisión debe ser APROBADO, OBSERVADO o RECHAZADO.")
+        }
+        val hitoActualizado = HitosRepo.actualizarRevision(
+            hitoId = hitoId,
+            estadoRevision = request.decision,
+            revisadoPor = principal.id,
+            motivosRevision = hitoExistente.motivosRevision,
+            notaRevision = request.nota
+        )
+        call.respond(HttpStatusCode.OK, hitoActualizado!!)
     }
 }
 

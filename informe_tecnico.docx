@@ -1,0 +1,183 @@
+INFORME TÉCNICO — ENTREGA VICENTE/COORDINADOR
+Proyecto Lince (cl.apiavengers.lince, rama Vicente/Coordinador)
+
+================================================================================
+1. RESUMEN EJECUTIVO
+================================================================================
+
+Se ha mejorado la confiabilidad de la app en terreno (GPS débil/sin señal, ubicaciones
+simuladas) y se ha reducido la fricción de onboarding para usuarios de 40–60 años que
+no están familiarizados con apps complejas. El check-in ya no bloquea al trabajador cuando
+el GPS no es preciso; la guía interactiva paso a paso reemplaza la adivinanza inicial; y
+el lenguaje técnico ha sido reemplazado por mensajes claros en español e inglés.
+
+================================================================================
+2. NOVEDAD 1: CHECK-IN RESILIENTE (OFFLINE-FIRST + TOLERANCIA GPS)
+================================================================================
+
+2.1 Problema que resolvía
+----------------------------
+Un GPS impreciso, nulo o sin señal bloqueaba el registro de llegada, obligando al
+trabajador a repetir o fallar la operación en terreno.
+
+2.2 Qué se implementó
+
+--- Capa dominio (:dominio) ---
+- CheckIn.kt (NUEVO): Tipos MotivoRevision (enum: GPS_BAJA_PRECISION, GPS_NO_DISPONIBLE,
+  UBICACION_SIMULADA) y ResultadoCheckIn (servicioId, motivosRevision: Set<MotivoRevision>,
+  requiereRevision: Boolean).
+- Geocerca.kt (MODIFICADO): radioEfectivo(radioBase, precisionMetros): Int — radio base +
+  incertidumbre GPS acotada (máx. 50 m via TOPE_COMPENSACION_GPS_METROS). Sanea NaN/inf/negativo.
+  evaluarLlegada(servicio, ubicacion): EvaluacionGeocerca? — evalúa si la ubicación está
+  dentro de la geocarrera considerando la precisión real.
+
+--- Capa presentación/datos (:app) ---
+- UbicacionGps.kt (MODIFICADO): esSimulada(): Boolean — Android S+ usa isMock; versiones
+  anteriores usan isFromMockProvider. Se agrega el campo ubicacionSimulada al modelo Ubicacion.
+- LinceViewModel.kt: registrarCheckIn (REESTRUCTURADO): captura var resultado: ResultadoCheckIn?
+  fuera de la closure; dentro de mensajeExito usa val res = resultado (val inmutable) para
+  construir mensajes humanos según motivosRevision:
+  * GPS débil → "Llegada registrada con señal GPS débil. Quedará para revisión."
+  * Sin señal GPS → "Llegada registrada sin señal GPS. Quedará para revisión."
+  * Ubicación simulada → "Llegada registrada, sujeta a revisión."
+  * Sin revisión → mensaje base t.msgCheckinRegistered.
+  El block lambda asigna resultado = repositorio.registrarCheckIn(...); el mensajeExito no
+  captura la variable mutada → se resuelve el error de smart cast.
+- ColaSincronizacion.kt: TipoOperacionSync.CHECK_IN permite encolar check-ins para sincronización
+  offline.
+- PreferenciasDataStore.kt: tutorialVisto(clave): Boolean y fijarTutorialVisto(clave, valor: Boolean)
+  para persistencia "primera vez".
+
+2.3 Flujo en terreno
+---------------------
+1. Usuario llega al punto de encuentro.
+2. Se obtiene ubicación (UbicacionGps.obtenerUbicacion()), que incluye ubicacionSimulada.
+3. evaluarLlegada() computes radioEfectivo (radio base ± hasta 50 m de precisión GPS).
+4. Si la ubicación está dentro del radio efectivo → vm.registrarCheckIn(...).
+5. El repositorio devuelve ResultadoCheckIn con posibles motivosRevision.
+6. ViewModel muestra mensaje humano según el motivo; si no hay revisión, muestra el mensaje base.
+7. El check-in se encola en ColaSincronizacion para sincronizar cuando haya conexión.
+
+================================================================================
+3. NOVEDAD 2: GUIA INTERACTIVA POR ROL (ONBOARDING / COACH MARKS)
+================================================================================
+
+3.1 Problema que resolvía
+----------------------------
+Usuarios nuevos (o mayores) no sabían qué hacía cada tarjeta o botón al entrar por primera
+vez en la app.
+
+3.2 Qué se implementó
+
+Arquitectura del overlay con spotlight (ui/guia/):
+- GuiaController.kt (NUEVO): Controla el estado (visible, indice, pasos), persistencia en
+  DataStore (almacen.visto(rol)), y acciones siguiente(), anterior(), saltar(), abrirManual(),
+  finalizar() (marca visto).
+- GuiaContenido.kt (NUEVO): ObjetivosGuia (constantes: USER_RESUMEN, COORD_RESUMEN, etc.),
+  PasoGuia (id, titulo, cuerpo), GuionGuia(rol, pasos), y contenidoGuia(rol, idioma) que
+  retorna el guion completo en español/inglés por rol.
+- GuiaInteractivaOverlay.kt (NUEVO): Composable que dibuja un velo sobre la pantalla, un
+  rectángulo de foco sobre el elemento objetivo y tarjeta de paso con títulos, cuerpo, botones.
+
+Recorridos diferenciados por rol (4 pasos cada uno):
+
+| Rol | Pantalla | Ejemplos de Objetivos |
+|---|---|---|
+| Transportista / Guía | InicioUserScreen | "Tu jornada de hoy", "Tu próximo servicio", "Todos tus servicios", "Tu disponibilidad" |
+| Coordinador | ResumenCoordinacionScreen | "El resumen del día", "Todos los servicios", "Tu equipo", "Mantén todo al día" |
+| Ejecución (mini-guía) | EjecucionScreen | 3 pasos contextuales: ver datos del punto de encuentro, marcar llegada (funciona aunque GPS débil), marcar cuando termina |
+
+Persistencia: PreferenciasDataStore.tutorialVisto(clave) almacena que el usuario ya vio la
+guía para ese rol. GuiaController.abrirSiEsPrimeraVez() lo lee al iniciar y, si no lo vio,
+muestra el overlay paso a paso. El usuario puede reabrirla manualmente desde el botón ?.
+
+Botón ? ("¿Cómo usar?"):
+- En LinceTopBar.kt:onAyudaClick — recibe () -> Unit y muestra un IconButton con ? y
+  contentDescription = "¿Cómo usar?".
+- En AppNavigation.kt: se lee LocalAbrirGuia.current fuera de la lambda onAyudaClick y se pasa
+  la callback real a los composables de las 3 pantallas de aterrizaje (InicioUserScreen,
+  ResumenCoordinacionScreen, EjecucionScreen). En las pantallas secundarias (DisponibilidadScreen,
+  ServiciosScreen, PerfilScreen, etc.) el botón permanece null (oculto) porque onAyudaClick es null.
+
+================================================================================
+4. MEJORAS DE UX, LENGUAJE HUMANO Y BILINGÜISMO (ES / EN)
+================================================================================
+
+4.1 Eliminación de jerga técnica
+---------------------------------
+- IdiomaApp.kt, GuiaContenido.kt y LinceViewModel.kt fueron revisados: NO contienen los
+  términos prohibidos geocerca, sincorizar cola, cache, endpoint, southbound, offline (ni
+  sus traducciones al inglés). Los textos de guía usan lenguaje llano y cotidiano.
+- Las apariciones de geocerca en IdiomaApp.kt corresponden a vocabulario oficial de la app
+  (ej. "Ubicación y geocerca", "Radio de geocerca"), no a jerga técnica añadida recientemente.
+
+4.2 Mensajes humanos en check-in (antes / después)
+
+| Situación | Antes (código interno) | Ahora (usuario ve) |
+|---|---|---|
+| GPS baja precisión | resultado.motivosRevision enum crudo | "Llegada registrada con señal GPS débil. Quedará para revisión." |
+| Sin señal GPS | idem | "Llegada registrada sin señal GPS. Quedará para revisión." |
+| Ubicación simulada | idem | "Llegada registrada, sujeta a revisión." |
+| Sin revisión necesaria | t.msgCheckinRegistered | Igual (mensaje base) |
+
+4.3 Bilingüismo
+----------------
+- GuiaContenido.kt tiene versiones guionEspanol() y guionIngles() idénticas en estructura,
+  con traducciones completas (ej. "Tu jornada de hoy" / "Your day", "Aquí ves cuántos servicios..."
+  / "Here you can see how many services...").
+
+================================================================================
+5. MAPA DE ARCHIVOS MODIFICADOS Y NUEVOS
+================================================================================
+
+--- Capa de Dominio (:dominio) ---
+- CheckIn.kt (NUEVO): Modelos MotivoRevision + ResultadoCheckIn + requiereRevision
+- Geocerca.kt (MODIFICADO): radioEfectivo(), TOPE_COMPENSACION_GPS_METROS=50, evaluarLlegada()
+- Tests nuevos: CheckInResilienteTest.kt, GeocercaTest.kt
+
+--- Capa Presentación/Datos (:app) ---
+- UbicacionGps.kt (MODIFICADO): esSimulada(): Boolean con corte por API level
+- PreferenciasDataStore.kt (MODIFICADO): tutorialVisto(clave), fijarTutorialVisto(clave, valor)
+- LinceViewModel.kt (MODIFICADO): registrarCheckIn restructurado + accionLocal(mensajeExito) + mensajes humanos
+- AppNavigation.kt (MODIFICADO): LocalAbrirGuia.current lectura fuera de lambda + onAyudaClick en 3 pantallas
+- LinceTopBar.kt (MODIFICADO): onAyudaClick: () -> Unit ? parámetro + botón ?
+- EjecucionScreen.kt (MODIFICADO): onAyudaClick parámetro + mini-guía 3 pasos en UI
+- InicioUserScreen.kt (MODIFICADO): onAyudaClick parámetro + LinceTopBar con topBar
+- ResumenCoordinacionScreen.kt (MODIFICADO): onAyudaClick parámetro + LinceTopBar con onAyudaClick
+- GuiaInteractivaOverlay.kt (NUEVO): Overlay con spotlight, velo, rectángulo de foco, controles de paso
+- ui/guia/GuiaController.kt (NUEVO): Controlador de estado de guía, persistencia, acciones
+- ui/guia/GuiaContenido.kt (NUEVO): ObjetivosGuia, PasoGuia, GuionGuia, guiones ES/INGLÉS
+- ui/guia/AlmacenGuia.kt (NUEVO): DataStore de preferencias del tutorial por rol
+- ui/guia/GuiaControllerTest.kt (NUEVO): Test unitario del controlador
+
+Sin cambios (por fuera de alcance): backend/, openapi.yaml. Los tests de dominio ya pasan
+(55/55).
+
+================================================================================
+6. COBERTURA DE PRUEBAS Y GUÍA RÁPIDA DE QA MANUAL
+================================================================================
+
+--- Tests unitarios (ya pasan) ---
+- :dominio:test → BUILD SUCCESSFUL (55 tests, 0 fallos).
+- Incluye: CheckInResilienteTest.kt, GeocercaTest.kt, RepositorioLinceTest.kt, DisponibilidadTest.kt.
+- Test nuevo: app/src/test/java/cl/apiavengers/lince/guia/GuiaControllerTest.kt.
+
+--- Lista de verificación QA manual (~3 min) ---
+1. Check-in con GPS débil — Poner el emulador/celular en lugar con señal GPS degradada
+   (simular con adb shell mocklocation o cubrir el GPS). Verificar que el check-in NO falla
+   y el snackbar dice "Llegada registrada con señal GPS débil. Quedará para revisión."
+2. Check-in sin señal GPS — Desactivar el GPS. Verificar que el check-in SIGUE funcionando
+   y el snackbar dice "Llegada registrada sin señal GPS. Quedará para revisión."
+3. Check-in ubicación simulada — Usar adb shell mocklocation provider=gps latitude=... longitude=...
+   Verificar que el snackbar dice "Llegada registrada, sujeta a revisión."
+4. Botón ? visible/oculto — Navegar a InicioUserScreen, ResumenCoordinacionScreen, EjecucionScreen:
+   el botón ? debe aparecer. Navegar a DisponibilidadScreen, PerfilScreen, etc.: el botón debe
+   estar AUSENTE (oculto).
+5. Guía primera vez — Si es el primer uso de un rol, la guía paso a paso debería auto-iniciar.
+   Tocar saltar o cerrar y volver a entrar debe respetar la persistencia (tutorialVisto).
+6. Idioma Inglés — Cambiar el idioma de la app a inglés y verificar que los pasos de la guía
+   y los mensajes de check-in aparezcan en inglés.
+
+================================================================================
+FIN DEL INFORME
+================================================================================

@@ -22,13 +22,19 @@ import cl.apiavengers.lince.ui.theme.CanvasOscuro
 import cl.apiavengers.lince.ui.theme.NavyEstructuralClaro
 import cl.apiavengers.lince.ui.theme.NavyEstructuralOscuro
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import cl.apiavengers.lince.ui.idioma.textos
 
 @Composable
 fun LinceTopBar(
     titulo: String,
     subtitulo: String? = null,
     navegarAtras: (() -> Unit)? = null,
+    onAyudaClick: (() -> Unit)? = null,
     accionDerecha: (() -> Unit)? = null,
     iconoDerecha: ImageVector = Icons.Default.MoreVert,
     modifier: Modifier = Modifier
@@ -68,6 +74,19 @@ fun LinceTopBar(
                         text = it,
                         style = MaterialTheme.typography.bodySmall,
                         color = Color.White.copy(alpha = 0.7f)
+                    )
+                }
+            }
+            onAyudaClick?.let { onClick ->
+                IconButton(onClick = onClick, modifiers = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)) {
+                    Text(
+                        "?",
+                        color = Color.White,
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.semantics {
+                            contentDescription = textos().guideHelp
+                        }
                     )
                 }
             }

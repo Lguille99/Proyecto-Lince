@@ -38,7 +38,10 @@ data class CheckInRequestBackend(
     val lat: Double,
     val lng: Double,
     val precisionM: Double? = null,
-    val observaciones: String? = null
+    val observaciones: String? = null,
+    val eventoClienteId: String? = null,
+    val capturadoEn: String? = null,
+    val origenOffline: Boolean = false
 )
 
 data class CheckOutRequestBackend(
@@ -69,7 +72,14 @@ data class HitoBackend(
     val servicioId: String,
     val usuarioId: String,
     val tipo: String,
-    val ocurridoEn: String
+    val ocurridoEn: String,
+    val estadoRevision: String? = null,
+    val motivosRevision: String? = null,
+    val capturadoEn: String? = null,
+    val origenOffline: Boolean = false,
+    val revisadoPor: String? = null,
+    val revisadoEn: String? = null,
+    val notaRevision: String? = null
 )
 
 data class IncidenciaBackend(
@@ -78,6 +88,11 @@ data class IncidenciaBackend(
     val usuarioId: String,
     val categoria: String,
     val descripcion: String
+)
+
+data class ResolverRevisionRequestBackend(
+    val decision: String,
+    val nota: String? = null
 )
 
 data class DisponibilidadBackend(

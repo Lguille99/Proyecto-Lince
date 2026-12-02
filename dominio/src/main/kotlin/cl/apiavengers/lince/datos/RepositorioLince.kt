@@ -134,7 +134,7 @@ class RepositorioLince(
         ubicacion: String,
         observaciones: String = "",
         posicion: Ubicacion? = null
-    ) {
+    ): ResultadoCheckIn {
         val usuario = exigirSesion()
         require(usuario.rol != Rol.COORDINADOR) { "Solo el personal asignado registra la ejecución." }
         val servicio = servicioInterno(servicioId)
@@ -148,17 +148,27 @@ class RepositorioLince(
         require(!ahora.isAfter(limite)) {
             "El check-in debe registrarse al menos 15 minutos antes de la hora asignada."
         }
-        val evaluacion = posicion?.let { ubicacionGps ->
-            require(ubicacionGps.valida) { "La ubicación GPS recibida no es válida." }
+        val motivos = mutableSetOf<MotivoRevision>()
+        val evaluacion: EvaluacionGeocerca? = if (posicion == null) {
+            motivos += MotivoRevision.GPS_NO_DISPONIBLE
+            null
+        } else {
+            require(posicion.valida) { "La ubicación GPS recibida no es válida." }
             require(servicio.tieneGeocerca) { "La geocerca del hotel de recogida no está configurada." }
-            val resultado = evaluarLlegada(servicio, ubicacionGps, ahora)
+            val resultado = evaluarLlegada(servicio, posicion, ahora)
                 ?: throw IllegalArgumentException("La geocerca del hotel de recogida no está configurada.")
-            require(resultado.dentro) {
-                "Check-in fuera de la geocerca: estás a ${resultado.distanciaMetros.toInt()} m " +
-                    "y el radio permitido es de ${resultado.radioMetros} m."
+            if (posicion.ubicacionSimulada) motivos += MotivoRevision.UBICACION_SIMULADA
+            val precision = posicion.precisionMetros
+            val precisionSaneada = precision?.let {
+                if (it.isNaN() || it.isInfinite() || it < 0.0) 0.0 else it
             }
-            require(!resultado.precisionBaja) {
-                "La precisión del GPS es insuficiente (${resultado.precisionMetros?.toInt()} m)."
+            if (precisionSaneada != null && precisionSaneada > 50.0) {
+                motivos += MotivoRevision.GPS_BAJA_PRECISION
+            } else {
+                require(resultado.dentro) {
+                    "Check-in fuera de la geocerca: estás a ${resultado.distanciaMetros.toInt()} m " +
+                        "y el radio permitido es de ${resultado.radioMetros} m."
+                }
             }
             resultado
         }
@@ -178,6 +188,7 @@ class RepositorioLince(
                 observaciones = observaciones.trim().take(500)
             )
         )
+        return ResultadoCheckIn(servicioId, evaluacion, motivos)
     }
 
     fun registrarCheckOut(

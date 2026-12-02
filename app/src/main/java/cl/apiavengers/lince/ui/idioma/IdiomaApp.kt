@@ -272,6 +272,13 @@ interface Textos {
     fun stars(valor: Int): String
     val coordination: String
 
+    val guideHelp: String
+    fun guideStep(actual: Int, total: Int): String
+    val guidePrevious: String
+    val guideNext: String
+    val guideFinish: String
+    val guideSkip: String
+
     val summaryTitle: String
     val coordinationLocal: String
     val assignmentStatus: String
@@ -324,12 +331,22 @@ interface Textos {
     val msgAssignmentConfirmed: String
     val msgAssignmentRejected: String
     val msgCheckinRegistered: String
+    val msgCheckinSimulated: String
+    val msgCheckinNoGPS: String
+    val msgCheckinWeakGPS: String
+    val checkins_pendientes_revision: String
+    val motivoRevisionGpsNoDisponible: String
+    val motivoRevisionGpsBajaPrecision: String
+    val motivoRevisionUbicacionSimulada: String
     val msgLocationReported: String
     val msgServiceFinished: String
     val msgRatingSaved: String
     val msgServiceReassigned: String
     val msgProfileUpdated: String
     fun msgSyncCompleted(enviadas: Int): String
+    val aprobar: String
+    val observar: String
+    val msgPendienteSync: String
     val msgIncorrectCredentials: String
     val msgSyncFailed: String
     val msgSignInAgain: String
@@ -590,6 +607,13 @@ object TextosEspanol : Textos {
     override fun stars(valor: Int) = "$valor estrellas"
     override val coordination = "Coordinación"
 
+    override val guideHelp = "¿Cómo usar?"
+    override fun guideStep(actual: Int, total: Int) = "Paso $actual de $total"
+    override val guidePrevious = "Anterior"
+    override val guideNext = "Entendido, siguiente"
+    override val guideFinish = "¡Listo!"
+    override val guideSkip = "Saltar guía"
+
     override val summaryTitle = "Resumen operativo"
     override val coordinationLocal = "Coordinación · Datos locales"
     override val assignmentStatus = "Estado de las asignaciones"
@@ -645,6 +669,13 @@ object TextosEspanol : Textos {
     override val msgAssignmentConfirmed = "Asignación confirmada."
     override val msgAssignmentRejected = "Asignación rechazada."
     override val msgCheckinRegistered = "Check-in registrado."
+    override val msgCheckinSimulated = "Llegada registrada, sujeta a revisión."
+    override val msgCheckinNoGPS = "Llegada registrada sin señal GPS. Quedará para revisión."
+    override val msgCheckinWeakGPS = "Llegada registrada con señal GPS débil. Quedará para revisión."
+    override val checkins_pendientes_revision = "Llegadas pendientes revisión"
+    override val motivoRevisionGpsNoDisponible = "Sin señal GPS"
+    override val motivoRevisionGpsBajaPrecision = "Señal GPS débil"
+    override val motivoRevisionUbicacionSimulada = "Ubicación sujeta a revisión"
     override val msgLocationReported = "Ubicación reportada."
     override val msgServiceFinished = "Servicio finalizado."
     override val msgRatingSaved = "Calificación guardada."
@@ -653,6 +684,9 @@ object TextosEspanol : Textos {
     override fun msgSyncCompleted(enviadas: Int) =
         if (enviadas == 0) "Sin cambios pendientes de sincronizar."
         else "Sincronización completada: $enviadas registro(s) enviado(s)."
+    override val aprobar = "Aprobar"
+    override val observar = "Observar"
+    override val msgPendienteSync = "Pendiente de sincronizar"
     override val msgIncorrectCredentials = "Usuario o contraseña incorrectos."
     override val msgSyncFailed = "No se pudo sincronizar. Se reintentará al recuperar la conexión."
     override val msgSignInAgain = "Debes iniciar sesión nuevamente."
@@ -913,6 +947,13 @@ object TextosIngles : Textos {
     override fun stars(valor: Int) = "$valor stars"
     override val coordination = "Coordination"
 
+    override val guideHelp = "How to use?"
+    override fun guideStep(actual: Int, total: Int) = "Step $actual of $total"
+    override val guidePrevious = "Back"
+    override val guideNext = "Got it, next"
+    override val guideFinish = "Done!"
+    override val guideSkip = "Skip guide"
+
     override val summaryTitle = "Operations summary"
     override val coordinationLocal = "Coordination · Local data"
     override val assignmentStatus = "Assignment status"
@@ -968,6 +1009,13 @@ object TextosIngles : Textos {
     override val msgAssignmentConfirmed = "Assignment confirmed."
     override val msgAssignmentRejected = "Assignment rejected."
     override val msgCheckinRegistered = "Check-in registered."
+    override val msgCheckinSimulated = "Arrival marked for review."
+    override val msgCheckinNoGPS = "Arrival registered without GPS signal. Will be reviewed."
+    override val msgCheckinWeakGPS = "Arrival recorded with weak GPS signal. Will be reviewed."
+    override val checkins_pendientes_revision = "Pending check-ins review"
+    override val motivoRevisionGpsNoDisponible = "No GPS signal"
+    override val motivoRevisionGpsBajaPrecision = "Weak GPS signal"
+    override val motivoRevisionUbicacionSimulada = "Location under review"
     override val msgLocationReported = "Location reported."
     override val msgServiceFinished = "Service completed."
     override val msgRatingSaved = "Rating saved."
@@ -976,6 +1024,9 @@ object TextosIngles : Textos {
     override fun msgSyncCompleted(enviadas: Int) =
         if (enviadas == 0) "No pending changes to sync."
         else "Sync completed: $enviadas record(s) sent."
+    override val aprobar = "Approve"
+    override val observar = "Flag"
+    override val msgPendienteSync = "Pending sync"
     override val msgIncorrectCredentials = "Incorrect username or password."
     override val msgSyncFailed = "Could not sync. It will retry when the connection returns."
     override val msgSignInAgain = "Please sign in again."

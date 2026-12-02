@@ -13,6 +13,7 @@ import androidx.compose.material.icons.filled.Face
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -23,6 +24,7 @@ import cl.apiavengers.lince.modelo.EstadoServicio
 import cl.apiavengers.lince.ui.components.*
 import cl.apiavengers.lince.ui.fechaCorta
 import cl.apiavengers.lince.ui.fechaLargaHoy
+import cl.apiavengers.lince.ui.guia.ObjetivosGuia
 import cl.apiavengers.lince.ui.idioma.textos
 import cl.apiavengers.lince.ui.theme.Colores
 import cl.apiavengers.lince.viewmodel.LinceViewModel
@@ -35,7 +37,8 @@ fun InicioUserScreen(
     onNavigateToEquipo: () -> Unit = {},
     onNavigateToPerfil: () -> Unit = {},
     onNavigateToHistorial: () -> Unit = {},
-    onServicioClick: (String) -> Unit = {}
+    onServicioClick: (String) -> Unit = {},
+    onAyudaClick: (() -> Unit)? = null
 ) {
     val estado by vm.uiState.collectAsStateWithLifecycle()
     val t = textos()
@@ -52,6 +55,13 @@ fun InicioUserScreen(
     )
 
     Scaffold(
+        topBar = {
+            LinceTopBar(
+                titulo = t.homeGreeting(usuario?.nombre ?: t.homeUserFallback),
+                subtitulo = fechaLargaHoy(),
+                onAyudaClick = onAyudaClick
+            )
+        },
         bottomBar = {
             LinceFloatingBottomBar(
                 items = itemsBarra,
@@ -73,24 +83,11 @@ fun InicioUserScreen(
                 .padding(horizontal = 20.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    t.homeGreeting(usuario?.nombre ?: t.homeUserFallback),
-                    fontSize = 26.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    fechaLargaHoy(),
-                    fontSize = 14.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-
             LinceCard(
                 fondo = Colores.topBar,
                 forma = RoundedCornerShape(20.dp),
                 borde = null,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth().objetivoGuia(ObjetivosGuia.USER_RESUMEN)
             ) {
                 Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
@@ -122,7 +119,11 @@ fun InicioUserScreen(
 
             Text(t.homeNextService, fontSize = 18.sp, fontWeight = FontWeight.Bold)
             if (proximo != null) {
-                TarjetaResumenServicio(proximo, onClick = { onServicioClick(proximo.id) })
+                TarjetaResumenServicio(
+                    proximo,
+                    onClick = { onServicioClick(proximo.id) },
+                    modifier = Modifier.objetivoGuia(ObjetivosGuia.USER_PROXIMO)
+                )
             } else {
                 LinceCard(modifier = Modifier.fillMaxWidth()) {
                     EstadoVacio(
@@ -135,11 +136,15 @@ fun InicioUserScreen(
                 }
             }
 
-            BotonPrincipal(texto = t.homeViewServices, onClick = onNavigateToServicios)
+            BotonPrincipal(
+                texto = t.homeViewServices,
+                onClick = onNavigateToServicios,
+                modifier = Modifier.objetivoGuia(ObjetivosGuia.USER_SERVICIOS)
+            )
             BotonSecundario(texto = t.homeViewHistory, onClick = onNavigateToHistorial)
             BotonSecundario(texto = t.homeViewTeam, onClick = onNavigateToEquipo)
 
-            LinceCard(modifier = Modifier.fillMaxWidth()) {
+            LinceCard(modifier = Modifier.fillMaxWidth().objetivoGuia(ObjetivosGuia.USER_AGENDA)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(t.homeAvailability, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                     Text(
@@ -155,8 +160,39 @@ fun InicioUserScreen(
 }
 
 @Composable
-private fun TarjetaResumenServicio(servicio: cl.apiavengers.lince.modelo.Servicio, onClick: () -> Unit) {
-    LinceCard(modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)) {
+fun InicioUserScreenPreview() {
+    val vm = remember { LinceViewModel(androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext) }
+    val t = cl.apiavengers.lince.ui.idioma.textos
+    androidx.compose.material3.MaterialTheme {
+        InicioUserScreen(
+            vm = vm,
+            onNavigateToServicios = { },
+            onNavigateToAgenda = { },
+            onNavigateToEquipo = { },
+            onNavigateToPerfil = { },
+            onNavigateToHistorial = { },
+            onServicioClick = { },
+            onAyudaClick = { }
+        )
+    }
+}
+
+@Preview(
+    showBackground = true,
+    showSystemUi = true
+)
+@Composable
+fun InicioUserScreenPreviewWrapper() {
+    InicioUserScreenPreview()
+}
+
+@Composable
+private fun TarjetaResumenServicio(
+    servicio: cl.apiavengers.lince.modelo.Servicio,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    LinceCard(modifier = modifier.fillMaxWidth().clickable(onClick = onClick)) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(16.dp),
             horizontalArrangement = Arrangement.SpaceBetween,

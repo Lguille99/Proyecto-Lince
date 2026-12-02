@@ -20,6 +20,7 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -57,7 +58,8 @@ fun EjecucionScreen(
     onNavigateToServicios: () -> Unit = {},
     onNavigateToAgenda: () -> Unit = {},
     onNavigateToEquipo: () -> Unit = {},
-    onNavigateToPerfil: () -> Unit = {}
+    onNavigateToPerfil: () -> Unit = {},
+    onAyudaClick: (() -> Unit)? = null
 ) {
     val estado by vm.uiState.collectAsStateWithLifecycle()
     val t = textos()
@@ -147,7 +149,7 @@ fun EjecucionScreen(
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
-            LinceTopBar(titulo = t.executionTitle, navegarAtras = onBack)
+            LinceTopBar(titulo = t.executionTitle, navegarAtras = onBack, onAyudaClick = onAyudaClick)
         },
         bottomBar = {
             val esCoordinador = vm.esCoordinador()
@@ -186,9 +188,8 @@ fun EjecucionScreen(
         val puedeIniciar = servicio.estado == EstadoServicio.CONFIRMADA &&
             servicio.inicioEn == null &&
             !ahora.isBefore(inicioPermitido) &&
-            evaluacion?.dentro == true &&
-            evaluacion?.tardanza == false &&
-            evaluacion?.precisionBaja == false
+            evaluacion?.tardanza != true &&
+            (evaluacion == null || evaluacion.dentro || (evaluacion.precisionMetros ?: 0.0) > 50.0)
         val puedeTerminar = servicio.inicioEn != null && servicio.terminoEn == null
 
         Column(
@@ -197,6 +198,21 @@ fun EjecucionScreen(
                 .padding(horizontal = 20.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
+            // Mini-guía contextual de 3 pasos
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(16.dp, bottom = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Paso 1: " + t.guideStep(1, 3), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                Text("Ver datos del punto de encuentro", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface)
+                Text("•", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface)
+                Text("Paso 2: " + t.guideStep(2, 3), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                Text("Tocar este botón para marcar que ya llegó. Funciona aunque la señal GPS sea débil.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface)
+                Text("•", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface)
+                Text("Paso 3: " + t.guideStep(3, 3), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                Text("Marcar cuando termina el servicio", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface)
+            }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -332,13 +348,18 @@ fun EjecucionScreen(
                         val revision = posicion?.let { evaluarLlegada(servicio, it, LocalDateTime.now()) }
                         when {
                             posicion == null -> {
-                                alcance.launch { snackbar.showSnackbar(t.locationRequired) }
-                                actualizarUbicacion()
+                                enviando = true
+                                vm.registrarCheckIn(
+                                    servicioId = servicio.id,
+                                    ubicacion = ubicacion.ifBlank { servicio.hotelRecogida },
+                                    observaciones = observaciones,
+                                    posicion = null
+                                )
                             }
                             revision == null -> {
                                 alcance.launch { snackbar.showSnackbar(t.locationNoGeofence) }
                             }
-                            !revision.dentro -> {
+                            !revision.dentro && (revision.precisionMetros ?: 0.0) <= 50.0 -> {
                                 alcance.launch {
                                     snackbar.showSnackbar(
                                         t.locationOutsideValue(
@@ -555,6 +576,82 @@ private fun TarjetaUbicacion(
             )
         }
     }
+}
+
+@Composable
+fun EjecucionScreenPreview() {
+    val vm = remember { LinceViewModel(androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext) }
+    val t = cl.apiavengers.lince.ui.idioma.textos
+    val servicios = listOf(
+        cl.apiavengers.lince.modelo.Servicio(
+            id = "1",
+            titulo = "Servicio de prueba",
+            descripcion = "",
+            hora = "08:00",
+            fecha = "2024-01-15",
+            recogida = "Test",
+            destino = "Test",
+            modalidad = cl.apiavengers.lince.modelo.Modalidad.GUIDED_SERVICE,
+            estado = cl.apiavengers.lince.modelo.EstadoServicio.CONFIRMADA,
+            inicioEn = null,
+            terminoEn = null,
+            radioGeocercaMetros = 150,
+            observaciones = "",
+            inicioProgramado = null,
+            ultimaUbicacionEn = null,
+            ultimaLatitud = null,
+            ultimaLongitud = null,
+            ultimaPrecisionMetros = null,
+            tieneGeocerca = true,
+            acompañanteId = null
+        )
+    )
+    // State ficticio
+    val uiState = cl.apiavengers.lince.modelo.LinceUiState(
+        usuario = cl.apiavengers.lince.modelo.Usuario(
+            id = "1",
+            nombre = "Usuario Test",
+            telefono = "",
+            rol = cl.apiavengers.lince.modelo.Rol.TRANSPORTISTA,
+            zona = "",
+            idiomas = listOf(cl.apiavengers.lince.modelo.Idioma.ESPANOL),
+            disponible = true
+        ),
+        servicios = servicios,
+        historial = emptyList(),
+        equipo = emptyList(),
+        resumen = null,
+        mensaje = cl.apiavengers.lince.ui.idioma.IdiomaApp.TextosEspanol.msgCheckinWeakGPS,
+        esError = false,
+        conectado = true,
+        pendientesSincronizar = 0,
+        sincronizando = false
+    )
+    val context = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
+    cl.apiavengers.lince.ui.guia.AlmacenGuia.obtener(context)
+    androidx.compose.material3.MaterialTheme {
+        EjecucionScreen(
+            vm = vm,
+            servicioId = "1",
+            onBack = { },
+            onPersonaClick = { },
+            onNavigateToInicio = { },
+            onNavigateToServicios = { },
+            onNavigateToAgenda = { },
+            onNavigateToEquipo = { },
+            onNavigateToPerfil = { },
+            onAyudaClick = { }
+        )
+    }
+}
+
+@Preview(
+    showBackground = true,
+    showSystemUi = true
+)
+@Composable
+fun EjecucionScreenPreviewWrapper() {
+    EjecucionScreenPreview()
 }
 
 @Composable

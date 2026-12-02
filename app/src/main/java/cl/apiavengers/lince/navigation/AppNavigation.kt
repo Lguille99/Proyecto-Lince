@@ -25,6 +25,9 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import cl.apiavengers.lince.modelo.Rol
+import cl.apiavengers.lince.ui.components.GuiaHost
+import cl.apiavengers.lince.ui.components.LocalAbrirGuia
+import cl.apiavengers.lince.ui.idioma.PreferenciaIdioma
 import cl.apiavengers.lince.ui.screens.DisponibilidadScreen
 import cl.apiavengers.lince.ui.screens.EjecucionScreen
 import cl.apiavengers.lince.ui.screens.EquipoScreen
@@ -45,6 +48,7 @@ import cl.apiavengers.lince.viewmodel.LinceViewModel
 @Composable
 fun AppNavigation(vm: LinceViewModel = viewModel()) {
     val estado by vm.uiState.collectAsStateWithLifecycle()
+    val idioma by PreferenciaIdioma.idioma.collectAsStateWithLifecycle()
     val navController = rememberNavController()
     val rutaInicio = if (estado.usuario?.rol == Rol.COORDINADOR) "resumen" else "inicio_user"
 
@@ -77,8 +81,9 @@ fun AppNavigation(vm: LinceViewModel = viewModel()) {
         }
     }
 
-    Column(Modifier.fillMaxSize()) {
-        EstadoConexion(conectado = estado.conectado, pendientes = estado.pendientesSincronizar)
+    GuiaHost(rol = estado.usuario?.rol, idioma = idioma) {
+        Column(Modifier.fillMaxSize()) {
+            EstadoConexion(conectado = estado.conectado, pendientes = estado.pendientesSincronizar)
         Box(Modifier.weight(1f).consumeWindowInsets(WindowInsets.statusBars)) {
             NavHost(
                 navController = navController,
@@ -104,6 +109,7 @@ fun AppNavigation(vm: LinceViewModel = viewModel()) {
                             }
                         }
                     } else {
+                        val abrirGuia = LocalAbrirGuia.current
                         ResumenCoordinacionScreen(
                             vm = vm,
                             onServicios = irServicios,
@@ -111,7 +117,8 @@ fun AppNavigation(vm: LinceViewModel = viewModel()) {
                             onEquipo = { navController.navigate("equipo") { launchSingleTop = true } },
                             onPerfil = irPerfil,
                             onCerrarSesion = cerrarSesion,
-                            onServicioClick = { id -> navController.navigate("servicio_detalle/$id") }
+                            onServicioClick = { id -> navController.navigate("servicio_detalle/$id") },
+                            onAyudaClick = abrirGuia
                         )
                     }
                 }
@@ -120,6 +127,7 @@ fun AppNavigation(vm: LinceViewModel = viewModel()) {
                     if (estado.usuario == null) {
                         LaunchedEffect(Unit) { navController.navigate("login") }
                     } else {
+                        val abrirGuia = LocalAbrirGuia.current
                         InicioUserScreen(
                             vm = vm,
                             onNavigateToServicios = irServicios,
@@ -127,7 +135,8 @@ fun AppNavigation(vm: LinceViewModel = viewModel()) {
                             onNavigateToEquipo = { navController.navigate("equipo") { launchSingleTop = true } },
                             onNavigateToPerfil = irPerfil,
                             onNavigateToHistorial = { navController.navigate("historial") { launchSingleTop = true } },
-                            onServicioClick = { id -> navController.navigate("servicio_detalle/$id") }
+                            onServicioClick = { id -> navController.navigate("servicio_detalle/$id") },
+                            onAyudaClick = abrirGuia
                         )
                     }
                 }
@@ -239,11 +248,12 @@ fun AppNavigation(vm: LinceViewModel = viewModel()) {
                     )
                 }
 
-                composable(
+composable(
                     "ejecucion/{servicioId}",
                     arguments = listOf(navArgument("servicioId") { type = NavType.StringType })
                 ) { backStack ->
                     val servicioId = backStack.arguments?.getString("servicioId").orEmpty()
+                    val abrirGuia = LocalAbrirGuia.current
                     EjecucionScreen(
                         vm = vm,
                         servicioId = servicioId,
@@ -253,7 +263,8 @@ fun AppNavigation(vm: LinceViewModel = viewModel()) {
                         onNavigateToServicios = irServicios,
                         onNavigateToAgenda = irAgenda,
                         onNavigateToEquipo = irEquipo,
-                        onNavigateToPerfil = irPerfil
+                        onNavigateToPerfil = irPerfil,
+                        onAyudaClick = abrirGuia
                     )
                 }
 
@@ -299,4 +310,5 @@ fun AppNavigation(vm: LinceViewModel = viewModel()) {
             }
         }
     }
+}
 }

@@ -64,14 +64,18 @@ object Esquema {
             lng REAL,
             precision_m REAL,
             distancia_m REAL,
-            ocurrido_en TEXT NOT NULL,
-            observaciones TEXT,
-            motivo_rechazo TEXT,
-            request_id TEXT,
-            estado_sync TEXT NOT NULL DEFAULT 'SYNCED',
+            evento_cliente_id TEXT,
+            capturado_en TEXT,
+            origen_offline INTEGER NOT NULL DEFAULT 0,
+            estado_revision TEXT NOT NULL DEFAULT 'OK',
+            motivos_revision TEXT,
+            revisado_por TEXT,
+            revisado_en TEXT,
+            nota_revision TEXT,
             creado_en TEXT NOT NULL
         )
         """.trimIndent(),
+        "CREATE UNIQUE INDEX IF NOT EXISTS ux_hitos_evento_cliente ON hitos(evento_cliente_id) WHERE evento_cliente_id IS NOT NULL",
         "CREATE INDEX IF NOT EXISTS ix_hitos_servicio ON hitos(servicio_id, ocurrido_en DESC)",
         """
         CREATE TABLE IF NOT EXISTS disponibilidad (

@@ -552,6 +552,66 @@ paths:
           $ref: '#/components/responses/SinPermiso'
         '404':
           $ref: '#/components/responses/NoEncontrado'
+    get:
+      tags: [Coordinacion]
+      summary: Listado de hitos con revisión pendiente
+      description: >
+        Solo COORDINACION. Devuelve los hitos/check-ins que tengan el estado de
+        revisión especificado, ordenados por fecha descendente.
+      parameters:
+        - name: estado
+          in: query
+          schema:
+            type: string
+          default: REQUIERE_REVISION
+          enum: [TODOS, OK, REQUIERE_REVISION, APROBADO, OBSERVADO, RECHAZADO]
+      responses:
+        '200':
+          description: Lista de hitos en revisión
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Hito'
+        '401':
+          $ref: '#/components/responses/NoAutenticado'
+        '403':
+          $ref: '#/components/responses/SinPermiso'
+    patch:
+      tags: [Coordinacion]
+      summary: Resuelve una revisión de hito
+      description: >
+        Solo COORDINACION. Actualiza el estado_revision, revisado_por y revisado_en
+        de un hito identificador por su ID. El campo `decision` debe ser uno de:
+        APROBADO, OBSERVADO o RECHAZADO.
+      parameters:
+        - name: hitoId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResolverRevisionRequest'
+      responses:
+        '200':
+          description: Hito actualizado tras la revisión
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Hito'
+        '400':
+          $ref: '#/components/responses/Invalido'
+        '401':
+          $ref: '#/components/responses/NoAutenticado'
+        '403':
+          $ref: '#/components/responses/SinPermiso'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
 components:
   securitySchemes:
     bearerAuth:
@@ -714,6 +774,16 @@ components:
         observaciones:
           type: string
           maxLength: 500
+        eventoClienteId:
+          type: string
+          description: Identificador único de evento para idempotencia (opcional)
+        capturadoEn:
+          type: string
+          format: date-time
+          description: Momento en que se capturó la ubicación (opcional, ISO-8601)
+        origenOffline:
+          type: boolean
+          description: Indica si el check-in fue grabado sin conexión (default false)
     CheckOutRequest:
       type: object
       required: [servicioId, lat, lng]
@@ -762,13 +832,26 @@ components:
         precisionM:
           type: number
           nullable: true
-        distanciaM:
-          type: number
-          nullable: true
           description: Distancia Haversine al centro de la geocerca
-        ocurridoEn:
+        eventoClienteId:
+          type: string
+          description: ID de evento cliente para idempotencia (opcional)
+        capturadoEn:
           type: string
           format: date-time
+          description: Momento de captura de la ubicación (opcional, ISO-8601)
+        origenOffline:
+          type: integer
+          description: Flag de origen offline (0=online, 1=offline)
+        estadoRevision:
+          type: string
+          description: Estado de revisión (OK, REQUIERE_REVISION, APROBADO, OBSERVADO, RECHAZADO)
+        motivosRevision:
+          type: string
+          description: Motivos de revision serializados o JSON
+        distanciaM:
+          type: number
+          description: Distancia Haversine al centro de la geocerca
         observaciones:
           type: string
           nullable: true
@@ -781,6 +864,32 @@ components:
         estadoSync:
           type: string
           enum: [PENDING, SYNCED, FAILED]
+        eventoClienteId:
+          type: string
+          description: ID de evento cliente para idempotencia (opcional)
+        capturadoEn:
+          type: string
+          format: date-time
+          description: Momento de captura de la ubicación (opcional, ISO-8601)
+        origenOffline:
+          type: integer
+          description: Flag de origen offline (0=online, 1=offline)
+        estadoRevision:
+          type: string
+          description: Estado de revisión (OK, REQUIERE_REVISION, APROBADO, OBSERVADO, RECHAZADO)
+        motivosRevision:
+          type: string
+          description: Motivos de revision serializados o JSON
+        revisadoPor:
+          type: string
+          description: Usuario que realizó la revisión (JWT principal)
+        revisadoEn:
+          type: string
+          format: date-time
+          description: Timestamp de la revisión (ISO-8601)
+        notaRevision:
+          type: string
+          description: Nota libre del coordinador
     GeocercaRequest:
       type: object
       required: [tipo, nombre, lat, lng]
@@ -933,5 +1042,15 @@ components:
           enum: [CHECK_IN, REPORTE_POSICION]
         usuarioId:
           type: string
+    ResolverRevisionRequest:
+      type: object
+      required: [decision]
+      properties:
+        decision:
+          type: string
+          enum: [APROBADO, OBSERVADO, RECHAZADO]
+        nota:
+          type: string
+          description: Nota libre del coordinador (opcional)
 security:
   - bearerAuth: []

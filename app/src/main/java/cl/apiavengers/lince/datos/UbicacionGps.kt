@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
+import android.os.Build
 import android.os.Bundle
 import android.os.Looper
 import androidx.core.content.ContextCompat
@@ -95,5 +96,14 @@ private fun Location.aModelo(): Ubicacion = Ubicacion(
     latitud = latitude,
     longitud = longitude,
     precisionMetros = if (hasAccuracy()) accuracy.toDouble() else null,
-    obtenidaEn = LocalDateTime.now().withNano(0).toString()
+    obtenidaEn = LocalDateTime.now().withNano(0).toString(),
+    ubicacionSimulada = esSimulada()
 )
+
+private fun Location.esSimulada(): Boolean =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        isMock
+    } else {
+        @Suppress("DEPRECATION")
+        isFromMockProvider
+    }

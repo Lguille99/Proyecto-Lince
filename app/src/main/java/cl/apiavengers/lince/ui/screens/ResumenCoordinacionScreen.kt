@@ -17,6 +17,7 @@ import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -26,6 +27,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import java.util.Locale
 import cl.apiavengers.lince.ui.components.BotonPrincipal
 import cl.apiavengers.lince.ui.components.BotonSecundario
 import cl.apiavengers.lince.ui.components.ChipDisponibilidad
@@ -34,11 +36,14 @@ import cl.apiavengers.lince.ui.components.LinceCard
 import cl.apiavengers.lince.ui.components.LinceFloatingBottomBar
 import cl.apiavengers.lince.ui.components.LinceTopBar
 import cl.apiavengers.lince.ui.components.SoftActionButton
+import cl.apiavengers.lince.ui.components.objetivoGuia
+import cl.apiavengers.lince.ui.guia.ObjetivosGuia
 import cl.apiavengers.lince.ui.idioma.textos
 import cl.apiavengers.lince.ui.selloFechaHora
 import cl.apiavengers.lince.ui.theme.Colores
+import cl.apiavengers.lince.modelo.LlegadaEnRevisionUi
+import cl.apiavengers.lince.modelo.MotivoRevision
 import cl.apiavengers.lince.viewmodel.LinceViewModel
-import java.util.Locale
 import kotlin.math.roundToInt
 
 @Composable
@@ -49,7 +54,8 @@ fun ResumenCoordinacionScreen(
     onEquipo: () -> Unit,
     onPerfil: () -> Unit,
     onCerrarSesion: () -> Unit,
-    onServicioClick: (String) -> Unit
+    onServicioClick: (String) -> Unit,
+    onAyudaClick: (() -> Unit)? = null
 ) {
     val estado by vm.uiState.collectAsStateWithLifecycle()
     val t = textos()
@@ -120,6 +126,31 @@ fun ResumenCoordinacionScreen(
                         valor = (resumen?.rechazadas ?: 0).toString(),
                         colorSemantico = MaterialTheme.colorScheme.error
                     )
+                    KpiMetricCard(
+                        label = t.checkins_pendientes_revision,
+                        valor = (estado.checkInsConRevision ?: 0).toString(),
+                        colorSemantico = MaterialTheme.colorScheme.primary
+                    )
+                    if (estado.llegadasEnRevision.isNotEmpty()) {
+                        LinceCard(modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(t.coordination, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                                estado.llegadasEnRevision.forEach { llegada ->
+                                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                        Text(llegada.nombreServicio, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                        Text(
+                                            text = when {
+                                                llegada.motivo == MotivoRevision.GPS_NO_DISPONIBLE -> t.motivoRevisionGpsNoDisponible
+                                                llegada.motivo == MotivoRevision.GPS_BAJA_PRECISION -> t.motivoRevisionGpsBajaPrecision
+                                                else -> t.motivoRevisionUbicacionSimulada
+                                            },
+                                            fontSize = 14.sp
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
                     Text(
                         t.activeSummary(
                             resumen?.serviciosActivos ?: 0,
@@ -129,6 +160,27 @@ fun ResumenCoordinacionScreen(
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                }
+            }
+
+            if (estado.llegadasEnRevision.isNotEmpty()) {
+                LinceCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(t.coordination, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        estado.llegadasEnRevision.forEach { llegada ->
+                            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Text(llegada.nombreServicio, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    text = when {
+                                        llegada.motivo == MotivoRevision.GPS_NO_DISPONIBLE -> t.motivoRevisionGpsNoDisponible
+                                        llegada.motivo == MotivoRevision.GPS_BAJA_PRECISION -> t.motivoRevisionGpsBajaPrecision
+                                        else -> t.motivoRevisionUbicacionSimulada
+                                    },
+                                    fontSize = 14.sp
+                                )
+                            }
+                        }
+                    }
                 }
             }
 
@@ -242,4 +294,30 @@ fun ResumenCoordinacionScreen(
             )
         }
     }
+}
+
+@Composable
+fun ResumenCoordinacionScreenPreview() {
+    val t = cl.apiavengers.lince.ui.idioma.textos
+    androidx.compose.material3.MaterialTheme {
+        ResumenCoordinacionScreen(
+            vm = remember { LinceViewModel(androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext) },
+            onServicios = { },
+            onHistorial = { },
+            onEquipo = { },
+            onPerfil = { },
+            onCerrarSesion = { },
+            onServicioClick = { },
+            onAyudaClick = { }
+        )
+    }
+}
+
+@Preview(
+    showBackground = true,
+    showSystemUi = true
+)
+@Composable
+fun ResumenCoordinacionScreenPreviewWrapper() {
+    ResumenCoordinacionScreenPreview()
 }

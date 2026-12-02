@@ -4,8 +4,10 @@ import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.Header
+import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.Path
+import retrofit2.http.Query
 
 interface BackendApi {
     @POST("api/v1/auth/login")
@@ -46,4 +48,18 @@ interface BackendApi {
         @Header("Authorization") bearer: String,
         @Path("servicioId") servicioId: String
     ): Response<Any>
+
+    @GET("api/v1/coordinacion/revisiones")
+    suspend fun listarRevisiones(
+        @Header("Authorization") bearer: String,
+        @Query("estado") estado: String = "REQUIERE_REVISION",
+        @Query("servicioId") servicioId: String? = null
+    ): Response<List<HitoBackend>>
+
+    @PATCH("api/v1/coordinacion/hitos/{hitoId}/revision")
+    suspend fun resolverRevision(
+        @Header("Authorization") bearer: String,
+        @Path("hitoId") hitoId: String,
+        @Body body: ResolverRevisionRequestBackend
+    ): Response<HitoBackend>
 }

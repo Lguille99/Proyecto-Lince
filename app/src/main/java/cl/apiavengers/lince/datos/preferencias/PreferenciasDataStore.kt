@@ -1,10 +1,13 @@
 package cl.apiavengers.lince.datos.preferencias
 
 import android.content.Context
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 private val Context.linceDataStore by preferencesDataStore(name = "lince_preferencias")
@@ -28,10 +31,39 @@ class PreferenciasDataStore(context: Context) {
         datos.edit { it[CLAVE_ULTIMA_SINCRONIZACION] = valor }
     }
 
+    suspend fun tutorialVisto(clave: String): Boolean =
+        datos.data.map { it[booleanPreferencesKey(clave)] ?: false }.first()
+
+    suspend fun fijarTutorialVisto(clave: String, valor: Boolean) {
+        datos.edit { it[booleanPreferencesKey(clave)] = valor }
+    }
+
+    suspend fun registrarLlegadaConRevision(servicioId: String, motivo: String) {
+        datos.edit { set -> set[CLAVE_LLEGADAS_REVISION] = set[CLAVE_LLEGADAS_REVISION] + ("$servicioId:$motivo") }
+    }
+
+    suspend fun listarLlegadasPendientes(): List<Pair<String, String>> {
+        val pares = datos.data.first()[CLAVE_LLEGADAS_REVISION] ?: emptySet()
+        return pares.map { val (id, motivo) = it.split(":", limit = 2); Pair(id, motivo) }
+    }
+
+    suspend fun obtenerConteoLlegadasPendientes(): Int = listarLlegadasPendientes().size
+
+    suspend fun limpiarLlegadaConRevision(servicioId: String) {
+        val actuales = datos.data.first()[CLAVE_LLEGADAS_REVISION] ?: emptySet()
+        val sinEste = actuales.filter { !it.startsWith(servicioId + ":") }.toSet()
+        datos.edit { it[CLAVE_LLEGADAS_REVISION] = sinEste }
+    }
+
+    suspend fun limpiarTodasLasLlegadasPendientes() {
+        datos.edit { it[CLAVE_LLEGADAS_REVISION] = emptySet() }
+    }
+
     private companion object {
         val CLAVE_MODO_TEMA = stringPreferencesKey("modo_tema")
         val CLAVE_IDIOMA = stringPreferencesKey("idioma")
         val CLAVE_ULTIMA_SINCRONIZACION = stringPreferencesKey("ultima_sincronizacion")
+        val CLAVE_LLEGADAS_REVISION = stringSetPreferencesKey("llegadas_revision")
     }
 }
 

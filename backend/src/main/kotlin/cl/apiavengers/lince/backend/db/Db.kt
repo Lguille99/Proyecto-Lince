@@ -14,10 +14,47 @@ object Db {
     fun inicializar() {
         File(Config.rutaDb).absoluteFile.parentFile?.mkdirs()
         usar { conexion ->
+            // Migración segura: solo agrega columnas que falten
+            migrarColumnasHitos(conexion)
             Esquema.ddl.forEach { sql ->
                 conexion.createStatement().use { it.execute(sql) }
             }
+            // Vuelve a ejecutar DDL para que cree la tabla si no existía
+            // (las columnas nuevas ya habrán sido añadidas si faltaban)
             Semilla.aplicar(conexion)
+        }
+    }
+
+    fun Connection.migrarColumnasHitos() {
+        // Obtener nombres de columnas existentes usando createStatement
+        val stmt = createStatement().use { rs ->
+            rs.executeQuery("PRAGMA table_info(hitos)")
+            rs
+        }
+        val columnasExistentes = mutableSetOf()
+        while (stmt.next()) {
+            columnasExistentes.add(stmt.getString(1)?.toLowerCase() ?: "")
+        }
+
+        // Columnas nuevas que pueden faltar
+        val necesarias = mutableListOf(
+            "evento_cliente_id",
+            "capturado_en",
+            "origen_offline",
+            "estado_revision",
+            "motivos_revision",
+            "revisado_por",
+            "revisado_en",
+            "nota_revision"
+        )
+
+        // Agregar solo las que no existen
+        necesarias.filter { !columnasExistentes.contains(it) }.forEach { col ->
+            when (col) {
+                "origen_offline" -> execute("ALTER TABLE hitos ADD COLUMN origen_offline INTEGER NOT NULL DEFAULT 0")
+                "estado_revision" -> execute("ALTER TABLE hitos ADD COLUMN estado_revision TEXT NOT NULL DEFAULT 'OK'")
+                else -> execute("ALTER TABLE hitos ADD COLUMN $columna TEXT")
+            }
         }
     }
 

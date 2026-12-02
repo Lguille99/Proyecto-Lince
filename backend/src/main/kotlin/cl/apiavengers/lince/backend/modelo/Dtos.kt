@@ -116,11 +116,20 @@ data class HitoDto(
     val lng: Double?,
     val precisionM: Double?,
     val distanciaM: Double?,
-    val ocurridoEn: String,
-    val observaciones: String?,
-    val motivoRechazo: String?,
-    val requestId: String?,
-    val estadoSync: String
+    val eventoClienteId: String?,
+    val capturadoEn: String?,
+    val origenOffline: Int,
+    val estadoRevision: String,
+    val motivosRevision: String?,
+    val revisadoPor: String?,
+    val revisadoEn: String?,
+    val notaRevision: String?
+)
+
+@Serializable
+data class ResolverRevisionRequest(
+    val decision: String,
+    val nota: String? = null
 )
 
 @Serializable

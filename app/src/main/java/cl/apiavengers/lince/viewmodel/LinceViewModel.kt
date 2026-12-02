@@ -13,18 +13,25 @@ import cl.apiavengers.lince.datos.local.LinceDatabase
 import cl.apiavengers.lince.datos.local.OperacionPendiente
 import cl.apiavengers.lince.datos.local.SincronizadorLocal
 import cl.apiavengers.lince.datos.local.TipoOperacionSync
+import cl.apiavengers.lince.datos.backend.BackendRed
+import cl.apiavengers.lince.datos.backend.ResolverRevisionRequestBackend
+import cl.apiavengers.lince.datos.backend.TokenAlmacen
 import cl.apiavengers.lince.datos.preferencias.Preferencias
 import cl.apiavengers.lince.modelo.EstadoServicio
 import cl.apiavengers.lince.modelo.Idioma
+import cl.apiavengers.lince.modelo.LlegadaEnRevisionUi
 import cl.apiavengers.lince.modelo.LinceUiState
-import cl.apiavengers.lince.modelo.Rol
+import cl.apiavengers.lince.modelo.MotivoRevision
+import cl.apiavengers.lince.modelo.ResultadoCheckIn
 import cl.apiavengers.lince.modelo.Servicio
 import cl.apiavengers.lince.modelo.Ubicacion
 import cl.apiavengers.lince.modelo.Usuario
 import cl.apiavengers.lince.ui.idioma.PreferenciaIdioma
-import java.time.LocalDate
-import java.time.LocalDateTime
+import org.json.JSONObject
+import java.time.Instant
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -72,6 +79,7 @@ class LinceViewModel(
     private val prefs = preferencias
     private var repositorioLocal: RepositorioLince? = null
     private var sesion = 0
+    private var servicioIdConRevision: String? = null
 
     private val t get() = PreferenciaIdioma.actuales()
 
@@ -93,6 +101,19 @@ class LinceViewModel(
                 _uiState.update { it.copy(pendientesSincronizar = pendientes) }
                 if (pendientes > 0 && _uiState.value.conectado) sincronizarPendientes()
             }
+        }
+        viewModelScope.launch {
+            val pares = prefs.listarLlegadasPendientes()
+            val llegadas = pares.map { pair ->
+                val motivo = when (pair.second) {
+                    "UBICACION_SIMULADA" -> MotivoRevision.UBICACION_SIMULADA
+                    "GPS_NO_DISPONIBLE" -> MotivoRevision.GPS_NO_DISPONIBLE
+                    "GPS_BAJA_PRECISION" -> MotivoRevision.GPS_BAJA_PRECISION
+                    else -> MotivoRevision.GPS_BAJA_PRECISION
+                }
+                LlegadaEnRevisionUi(servicioId = pair.first, nombreServicio = pair.first, motivo = motivo)
+            }
+            _uiState.update { it.copy(llegadasEnRevision = llegadas, checkInsConRevision = llegadas.size) }
         }
     }
 
@@ -188,21 +209,64 @@ class LinceViewModel(
         }
     }
 
-    fun registrarCheckIn(
+fun registrarCheckIn(
         servicioId: String,
         ubicacion: String,
         observaciones: String = "",
         posicion: Ubicacion? = null
     ) {
+        var resultado: ResultadoCheckIn? = null
+        val eventoClienteId = UUID.randomUUID().toString()
+        val capturadoEn = Instant.now().atZone(ZoneId.of("UTC")).format(DateTimeFormatter.ISO_INSTANT)
         accionLocal(
             exito = t.msgCheckinRegistered,
             operacion = OperacionPendiente(
                 TipoOperacionSync.CHECK_IN,
                 servicioId,
-                "Check-in $servicioId · $ubicacion"
-            )
+                "Check-in $servicioId · $ubicacion",
+                detalle = JSONObject().put("lat", posicion?.latitud ?: 0)
+                    .put("lng", posicion?.longitud ?: 0)
+                    .put("precisionM", posicion?.precisionMetros ?: 0)
+                    .put("eventoClienteId", eventoClienteId)
+                    .put("capturadoEn", capturadoEn)
+                    .put("origenOffline", false).toString()
+            ),
+            mensajeExito = {
+                val res = resultado
+                if (res != null && res.requiereRevision) {
+                    when {
+                        res.motivosRevision.contains(MotivoRevision.UBICACION_SIMULADA) ->
+                            t.msgCheckinSimulated
+                        res.motivosRevision.contains(MotivoRevision.GPS_NO_DISPONIBLE) ->
+                            t.msgCheckinNoGPS
+                        res.motivosRevision.contains(MotivoRevision.GPS_BAJA_PRECISION) ->
+                            t.msgCheckinWeakGPS
+                        else -> exitoBase
+                    }
+                } else {
+                    exitoBase
+                }
+            }
         ) { repositorio, usuario ->
-            repositorio.registrarCheckIn(servicioId, ubicacion, observaciones, posicion)
+            resultado = repositorio.registrarCheckIn(servicioId, ubicacion, observaciones, posicion)
+            val nuevoMotivo: MotivoRevision
+            when {
+                resultado?.motivosRevision?.contains(MotivoRevision.UBICACION_SIMULADA) == true -> nuevoMotivo = MotivoRevision.UBICACION_SIMULADA
+                resultado?.motivosRevision?.contains(MotivoRevision.GPS_NO_DISPONIBLE) == true -> nuevoMotivo = MotivoRevision.GPS_NO_DISPONIBLE
+                resultado?.motivosRevision?.contains(MotivoRevision.GPS_BAJA_PRECISION) == true -> nuevoMotivo = MotivoRevision.GPS_BAJA_PRECISION
+                else -> throw IllegalArgumentException("Motivo de revision desconocido")
+            }
+            preferencias.registrarLlegadaConRevision(servicioId, nuevoMotivo.toString())
+            val ultimasLlegadas = _uiState.value.llegadasEnRevision +
+                LlegadaEnRevisionUi(servicioId = servicioId, nombreServicio = servicioId, motivo = nuevoMotivo)
+            _uiState.value = _uiState.value.copy(
+                checkInsConRevision = _uiState.value.checkInsConRevision +
+                    (if (resultado?.requiereRevision == true) 1 else 0),
+                llegadasEnRevision = ultimasLlegadas
+            )
+            if (resultado?.requiereRevision == true) {
+                servicioIdConRevision = servicioId
+            }
             usuario
         }
     }
@@ -371,6 +435,7 @@ class LinceViewModel(
     private fun accionLocal(
         exito: String,
         operacion: OperacionPendiente? = null,
+        mensajeExito: (() -> String)? = null,
         bloque: (RepositorioLince, Usuario) -> Usuario
     ) {
         val actual = _uiState.value
@@ -391,7 +456,7 @@ class LinceViewModel(
                     cola.contar()
                 }
                 val estado = withContext(ioDispatcher) {
-                    estadoLocal(repositorio, actualizado, mensaje = exito, pendientes = pendientes)
+                    estadoLocal(repositorio, actualizado, mensaje = mensajeExito?.invoke() ?: exito, pendientes = pendientes)
                 }
                 if (token != sesion) return@launch
                 _uiState.value = estado
@@ -430,6 +495,23 @@ class LinceViewModel(
                     cola.contar()
                 }
                 if (token != sesion) return@launch
+                if (servicioIdConRevision != null) {
+                    preferencias.limpiarLlegadaConRevision(servicioIdConRevision)
+                    servicioIdConRevision = null
+                    viewModelScope.launch {
+                        val pares = prefs.listarLlegadasPendientes()
+                        val llegadas = pares.map { pair ->
+                            val motivo = when (pair.second) {
+                                "UBICACION_SIMULADA" -> MotivoRevision.UBICACION_SIMULADA
+                                "GPS_NO_DISPONIBLE" -> MotivoRevision.GPS_NO_DISPONIBLE
+                                "GPS_BAJA_PRECISION" -> MotivoRevision.GPS_BAJA_PRECISION
+                                else -> MotivoRevision.GPS_BAJA_PRECISION
+                            }
+                            LlegadaEnRevisionUi(servicioId = pair.first, nombreServicio = pair.first, motivo = motivo)
+                        }
+                        _uiState.update { it.copy(llegadasEnRevision = llegadas, checkInsConRevision = llegadas.size) }
+                    }
+                }
                 _uiState.update {
                     it.copy(
                         sincronizando = false,
@@ -452,6 +534,67 @@ class LinceViewModel(
                         )
                     }
                 }
+            }
+        }
+    }
+
+    private fun mensajeError(error: Exception): String = when {
+        error is IllegalArgumentException || error is IllegalStateException -> {
+            PreferenciaIdioma.traducir(error.message) ?: t.msgOperationFailed
+        }
+        else -> t.msgDataAccessFailed
+    }
+
+    fun cargarRevisionesCoordinacion() {
+        viewModelScope.launch {
+            val token = TokenAlmacen.bearer() ?: return@launch
+            try {
+                val response = BackendRed.api().listarRevisiones(token, "REQUIERE_REVISION", null)
+                val revisiones = response.body()
+                if (response.isSuccessful && revisiones != null) {
+                    _uiState.update { current ->
+                        val llegadas = revisiones.map { h ->
+                            LlegadaEnRevisionUi(
+                                hitoId = h.id,
+                                servicioId = h.servicioId,
+                                nombreServicio = current.servicios
+                                    .find { it.id == h.servicioId }?.titulo ?: h.servicioId,
+                                motivo = when {
+                                    h.motivosRevision?.contains("GPS_BAJA_PRECISION") == true ||
+                                        h.motivosRevision?.contains("PRECISION_BAJA") == true ->
+                                        MotivoRevision.GPS_BAJA_PRECISION
+                                    h.motivosRevision?.contains("UBICACION_SIMULADA") == true ->
+                                        MotivoRevision.UBICACION_SIMULADA
+                                    else -> MotivoRevision.GPS_NO_DISPONIBLE
+                                }
+                            )
+                        }
+                        current.copy(llegadasEnRevision = llegadas, checkInsConRevision = llegadas.size)
+                    }
+                }
+            } catch (e: Exception) {
+                // Silenciar errores de red para no saturar la UI; el offline ya tiene los datos
+            }
+        }
+    }
+
+    fun resolverRevisionCoordinacion(hitoId: String, decision: String, nota: String? = null) {
+        viewModelScope.launch {
+            val token = TokenAlmacen.bearer() ?: return@launch
+            try {
+                val response = BackendRed.api()
+                    .resolverRevision(token, hitoId, ResolverRevisionRequestBackend(decision, nota))
+                if (response.isSuccessful) {
+                    _uiState.update { current ->
+                        val restantes = current.llegadasEnRevision.filterNot { it.hitoId == hitoId }
+                        current.copy(
+                            llegadasEnRevision = restantes,
+                            checkInsConRevision = restantes.size
+                        )
+                    }
+                }
+            } catch (e: Exception) {
+                // Error silencioso
             }
         }
     }
