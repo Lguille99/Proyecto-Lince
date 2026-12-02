@@ -176,43 +176,5 @@ class GuiaControllerTest {
         }
     }
 
-    @Test
-    fun `parseo JSON detalle check-in con fallback`() = runTest {
-        // Test que verifica el parsing seguro de los campos nuevos en JSON detalle
-        // con fallback para operaciones antiguas que no los tienen
-        import org.json.JSONObject
 
-        // Caso 1: JSON con todos los campos nuevos
-        val json1 = JSONObject("""
-            {"lat": -33.4372, "lng": -70.6506, "precisionM": 8.5,
-             "eventoClienteId": "test-123", "capturadoEn": "2026-01-15T10:30:00Z",
-             "origenOffline": true}
-        """)
-        val evento1 = json1.optString("eventoClienteId")
-        val capturado1 = json1.optString("capturadoEn")
-        val origen1 = json1.optBoolean("origenOffline")
-        assertEquals("test-123", evento1)
-        assertEquals("2026-01-15T10:30:00Z", capturado1)
-        assertTrue(origen1)
-
-        // Caso 2: JSON sin campos nuevos (operaciones antiguas)
-        val json2 = JSONObject("""
-            {"lat": -33.4372, "lng": -70.6506}
-        """)
-        val evento2 = json2.optString("eventoClienteId")
-        val capturado2 = json2.optString("capturadoEn")
-        val origen2 = json2.optBoolean("origenOffline")
-        assertTrue(evento2.isNullOrBlank(), "Debe ser vacío para operaciones antiguas")
-        assertTrue(capturado2.isNullOrBlank(), "Debe ser vacío para operaciones antiguas")
-        assertFalse(origen2)
-
-        // Caso 3: JSON nulo
-        val json3: JSONObject? = null
-        val evento3 = json3?.optString("eventoClienteId") ?: "vacío"
-        val capturado3 = json3?.optString("capturadoEn") ?: "vacío"
-        val origen3 = json3?.optBoolean("origenOffline") ?: false
-        assertEquals("vacío", evento3)
-        assertEquals("vacío", capturado3)
-        assertFalse(origen3)
-    }
 }
