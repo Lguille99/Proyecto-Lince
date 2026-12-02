@@ -8,26 +8,32 @@ Aplicación móvil académica para consultar, responder y ejecutar asignaciones 
 
 ## Estado del proyecto
 
-
-=======
-MVP Android implementado con datos ficticios y persistencia local. Permite iniciar sesión con validación de rol, consultar servicios, confirmar o rechazar asignaciones, registrar check-in/check-out, calificar servicios, gestionar disponibilidad y editar el perfil. La interfaz observa un `StateFlow` único y muestra el estado de la conexión; la agenda permite elegir una fecha con `DatePickerDialog`. Toda la información se consulta sin Internet desde Room, las preferencias (tema, idioma y última sincronización) se guardan con DataStore y las operaciones realizadas sin red quedan en una cola persistente que se sincroniza automáticamente al recuperar la conectividad. La base Room guarda estado, perfiles, disponibilidad y operaciones pendientes, e importa una sola vez los datos locales anteriores en JSON. El dominio cuenta con 46 pruebas unitarias y la app con pruebas Room, de conectividad, de cola de sincronización y de la API Southbound.
+MVP Android implementado con persistencia local y datos académicos de la API Southbound. Permite iniciar sesión con validación de rol, consultar servicios, confirmar o rechazar asignaciones, registrar check-in/check-out, calificar servicios, gestionar disponibilidad y editar el perfil. Al iniciar sesión, la app carga los servicios, guías y transportistas de Southbound y reemplaza el catálogo demo de las mismas pantallas; si la API no responde, conserva los datos locales y avisa al usuario. La interfaz observa un `StateFlow` único y muestra el estado de la conexión; la agenda permite elegir una fecha con `DatePickerDialog`. Las preferencias (tema, idioma y última sincronización) se guardan con DataStore y las operaciones realizadas sin red quedan en una cola persistente que se sincroniza automáticamente al recuperar la conectividad. La base Room guarda estado, perfiles, disponibilidad y operaciones pendientes, e importa una sola vez los datos locales anteriores en JSON. El dominio y la app cuentan con pruebas unitarias, Room, de conectividad, de cola de sincronización, del cliente Southbound y del mapeo API → dominio.
 
 
 Las imágenes de `docs/diseno/interfaces` son la referencia de diseño utilizada para construir las pantallas.
 
-## Consulta de la API Southbound
+## Datos de la API Southbound
 
-En **Servicios → Consultar servicios Southbound** se consultan los datos académicos de la API del cliente. Se conserva el flujo de asignaciones locales. Las cuentas demo no están vinculadas a las identidades de Southbound; este catálogo es de consulta general y no representa las asignaciones del usuario conectado.
+Al iniciar sesión, la app carga los datos académicos de la API y los integra en las pantallas existentes de servicios, equipo, historial y resumen. Ya no existe la sección separada **Servicios → Consultar servicios Southbound**.
 
-Funciones integradas:
+Las cuentas demo se vinculan a identidades de Southbound por su id numérico:
 
-- Explorador con pestañas para **servicios, guías, transportistas, clientes y resumen**, más los catálogos que alimentan los filtros.
-- Servicios paginados (`page`/`pageSize`, 20 por consulta) con búsqueda y filtros por fecha (`fechaDesde`/`fechaHasta`), oficina, tipo, estado de servicio/reserva (`CF`, `RQ`, `WL`, `XX`) y StatusPL (`CF`, `RQ`, `DL`, `CX`, `SIN_ASIGNAR`).
-- Detalle de servicio (`GET /api/v1/servicios/{id}`), de guía, transportista y cliente, con sus totales y flota.
-- Resumen de servicios y pax por estado, StatusPL, oficina, tipo y día, con filtros de fecha y oficina.
-- Se respeta el header `X-API-Key`, las fechas `YYYY-MM-DD`, las horas `HH:mm` y la paginación `data`/`meta`.
-- Copia de cada consulta exitosa en Room (`southbound.db`), identificada por su ruta (recurso, búsqueda, filtros y página). Ante fallas de conexión/servidor se muestra la copia de esa consulta con su fecha; las consultas nunca realizadas necesitan conexión.
-- Mensajes para clave ausente/inválida, recurso inexistente, parámetros inválidos, límite de peticiones y errores de red. Los errores del servidor muestran su `message` y `requestId`.
+| Cuenta demo | Identidad API | Alcance |
+|---|---|---|
+| `guia.demo` | `GUI-017` (guía id 17) | Servicios asignados como guía |
+| `conductor.demo` | `TRA-001` (transportista id 1) | Servicios asignados como transportista |
+| `conductor2.demo` | `TRA-024` (transportista id 24) | Servicios asignados como transportista |
+| `coordinador.demo` | `COO-003` | Todos los servicios |
+
+Comportamiento:
+
+- Servicios activos: desde hoy hasta hoy + 7 días. Historial: desde hoy − 7 hasta ayer.
+- La carga pagina con `page`/`pageSize` (100 por consulta), respeta el header `X-API-Key` y las fechas `YYYY-MM-DD`, y se limita a un máximo de páginas para no saturar la API.
+- Se muestran los campos de Southbound en las tarjetas y en el detalle: `srv`, oficina, cliente, reserva, pasajero, vehículo, notas y **StatusPL** (`CF`, `RQ`, `DL`, `CX`).
+- Cada consulta exitosa queda en la caché Room (`southbound.db`) y se usa como respaldo ante fallas de conexión o servidor.
+- Si la API no responde o falta la clave, la app mantiene el catálogo demo local y muestra un aviso; el login demo sigue funcionando.
+- La API es de solo lectura: la app no envía confirmaciones, rechazos, ejecución ni disponibilidad a Southbound.
 - Pantallas en español e inglés, ViewModel y StateFlow.
 
 Configurar en `local.properties` (archivo ignorado por Git):
@@ -47,9 +53,9 @@ Después de cambiar la clave se debe recompilar la aplicación. No incluir la cl
 git config core.hooksPath .githooks
 ```
 
-La API es **solo lectura**: no ofrece login de usuarios ni permite guardar confirmaciones, rechazos, ejecución o disponibilidad. No se mezclan los identificadores de Southbound con los datos locales ni se envían acciones a esta API. Los endpoints integrados son `/health`, `/api/v1/catalogos`, `/api/v1/resumen`, `/api/v1/servicios`, `/api/v1/guias`, `/api/v1/transportistas` y `/api/v1/clientes`, tanto en listado paginado como en detalle.
+La API es **solo lectura**: no ofrece login de usuarios ni permite guardar confirmaciones, rechazos, ejecución o disponibilidad. La app autentica localmente las cuentas demo y luego vincula la sesión con la identidad de Southbound correspondiente para mostrar sus asignaciones; las acciones de la app no se envían a la API. Los endpoints usados son `/health`, `/api/v1/catalogos`, `/api/v1/resumen`, `/api/v1/servicios`, `/api/v1/guias`, `/api/v1/transportistas` y `/api/v1/clientes`.
 
-Prueba manual: ingresar con una cuenta demo, abrir Servicios → Consultar servicios Southbound, recorrer las pestañas, aplicar filtros de fecha, estado y asignación, avanzar de página y abrir un detalle. Reabrir una consulta ya visitada sin conexión debe mostrar la copia y su fecha. Una consulta nueva sin conexión debe informar que no hay copia.
+Prueba manual: ingresar con `guia.demo`, `conductor.demo`, `conductor2.demo` o `coordinador.demo` (clave `Lince123`) y verificar que Servicios, Equipo, Historial y Resumen muestran los datos de la API para la identidad vinculada. Abrir un servicio y revisar StatusPL, oficina, cliente, reserva y vehículo. Sin conexión, la app debe mostrar la copia en caché o, si no existe, mantener los datos demo y avisar que la API no está disponible.
 
 Documentación: https://ws.southbound.travel/lince-api/api-docs/
 

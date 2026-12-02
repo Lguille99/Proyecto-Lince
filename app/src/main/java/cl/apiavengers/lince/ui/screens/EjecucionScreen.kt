@@ -235,7 +235,7 @@ fun EjecucionScreen(
             )
 
             LinceCard(
-                fondo = Colores.superficieNeutra,
+                fondo = MaterialTheme.colorScheme.surfaceVariant,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -473,7 +473,7 @@ private fun TarjetaUbicacion(
 ) {
     val t = textos()
     LinceCard(
-        fondo = Colores.superficieNeutra,
+        fondo = MaterialTheme.colorScheme.surfaceVariant,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

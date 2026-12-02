@@ -17,6 +17,8 @@ import cl.apiavengers.lince.datos.backend.BackendRed
 import cl.apiavengers.lince.datos.backend.ResolverRevisionRequestBackend
 import cl.apiavengers.lince.datos.backend.TokenAlmacen
 import cl.apiavengers.lince.datos.preferencias.Preferencias
+import cl.apiavengers.lince.datos.southbound.ProveedorDatosApi
+import cl.apiavengers.lince.datos.southbound.ProveedorDatosApiSouthbound
 import cl.apiavengers.lince.modelo.EstadoServicio
 import cl.apiavengers.lince.modelo.Idioma
 import cl.apiavengers.lince.modelo.LlegadaEnRevisionUi
@@ -55,7 +57,8 @@ class LinceViewModel(
             )
         )
     },
-    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val proveedorApi: ProveedorDatosApi? = null
 ) : AndroidViewModel(application) {
     constructor(application: Application) : this(
         application,
@@ -70,7 +73,8 @@ class LinceViewModel(
                 )
             )
         },
-        Dispatchers.IO
+        Dispatchers.IO,
+        ProveedorDatosApiSouthbound(application)
     )
 
     private val _uiState = MutableStateFlow(LinceUiState())
@@ -137,7 +141,33 @@ class LinceViewModel(
                 val perfil = withContext(ioDispatcher) {
                     repositorio.iniciarSesion(cuenta, clave)
                 }
-                withContext(ioDispatcher) { estadoLocal(repositorio, perfil) }
+                val datosApi = proveedorApi?.let { proveedor ->
+                    withContext(ioDispatcher) {
+                        runCatching { proveedor.cargar(perfil) }.getOrNull()
+                    }
+                }
+                if (datosApi != null) {
+                    withContext(ioDispatcher) {
+                        repositorio.establecerDatos(datosApi.servicios + datosApi.historial, datosApi.equipo)
+                        repositorio.actualizarSesion(datosApi.usuario)
+                    }
+                    withContext(ioDispatcher) { estadoLocal(repositorio, datosApi.usuario) }
+                } else {
+                    withContext(ioDispatcher) {
+                        if (proveedorApi != null) {
+                            repositorio.restaurarDatosDemo()
+                            repositorio.actualizarSesion(perfil)
+                        }
+                    }
+                    withContext(ioDispatcher) {
+                        estadoLocal(
+                            repositorio,
+                            perfil,
+                            mensaje = if (proveedorApi != null) t.msgApiUnavailable else null,
+                            esError = proveedorApi != null
+                        )
+                    }
+                }
             } catch (cancelacion: CancellationException) {
                 throw cancelacion
             } catch (problema: IllegalArgumentException) {
@@ -388,8 +418,8 @@ fun registrarCheckIn(
         val puntajes = (_uiState.value.servicios + _uiState.value.historial)
             .filter { it.esDe(usuarioId) }
             .mapNotNull { it.puntaje }
-        if (puntajes.isEmpty()) return null
-        return puntajes.average()
+        if (puntajes.isNotEmpty()) return puntajes.average()
+        return _uiState.value.equipo.find { it.id == usuarioId }?.evaluacion
     }
 
     fun puedeResponder(servicio: Servicio): Boolean =

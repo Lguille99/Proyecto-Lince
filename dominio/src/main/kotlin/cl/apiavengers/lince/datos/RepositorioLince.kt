@@ -14,12 +14,12 @@ class RepositorioLince(
     private var usuarioActual: Usuario? = null
 
     private val hoy: LocalDate = LocalDate.now(reloj)
-    private val baseServicios: List<Servicio> = DatosPrueba.servicios(hoy) + DatosPrueba.historial(hoy)
-    private val baseUsuarios: List<Usuario> = DatosPrueba.usuarios
+    private var baseServicios: List<Servicio> = DatosPrueba.servicios(hoy) + DatosPrueba.historial(hoy)
+    private var baseUsuarios: List<Usuario> = DatosPrueba.usuarios
 
     fun iniciarSesion(cuenta: String, clave: String): Usuario {
         usuarioActual = null
-        val usuario = usuarios().find { it.cuenta == cuenta.trim() }
+        val usuario = DatosPrueba.usuarios.find { it.cuenta == cuenta.trim() }
         require(usuario != null && clave == DatosPrueba.CLAVE_DEMO) {
             "Usuario o contraseña incorrectos."
         }
@@ -27,8 +27,28 @@ class RepositorioLince(
         return usuario
     }
 
+    fun establecerDatos(servicios: List<Servicio>, usuarios: List<Usuario>) {
+        baseServicios = servicios
+        baseUsuarios = usuarios
+        usuarioActual = usuarioActual?.let { actual ->
+            usuarios.find { it.id == actual.id } ?: actual
+        }
+    }
+
+    fun restaurarDatosDemo() {
+        baseServicios = DatosPrueba.servicios(hoy) + DatosPrueba.historial(hoy)
+        baseUsuarios = DatosPrueba.usuarios
+        usuarioActual = usuarioActual?.let { actual ->
+            baseUsuarios.find { it.id == actual.id } ?: actual
+        }
+    }
+
     fun cerrarSesion() {
         usuarioActual = null
+    }
+
+    fun actualizarSesion(usuario: Usuario) {
+        usuarioActual = usuario
     }
 
     fun consultarServicios(): List<Servicio> {

@@ -24,6 +24,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cl.apiavengers.lince.modelo.EstadoServicio
 import cl.apiavengers.lince.modelo.Servicio
 import cl.apiavengers.lince.ui.components.ChipEstadoServicio
+import cl.apiavengers.lince.ui.components.ChipStatusPL
 import cl.apiavengers.lince.ui.components.EstadoVacio
 import cl.apiavengers.lince.ui.components.LinceCard
 import cl.apiavengers.lince.ui.components.LinceFilterChipRow
@@ -144,7 +145,7 @@ fun HistorialScreen(
 
             if (registros.isEmpty()) {
                 LinceCard(
-                    fondo = Colores.superficieNeutra,
+                    fondo = MaterialTheme.colorScheme.surfaceVariant,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     EstadoVacio(
@@ -187,7 +188,10 @@ private fun TarjetaHistorial(servicio: Servicio, autor: String, onClick: () -> U
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary
                 )
-                ChipEstadoServicio(servicio.estado)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    ChipEstadoServicio(servicio.estado)
+                    if (servicio.statusPL != null) ChipStatusPL(servicio.statusPL)
+                }
             }
             Text(servicio.titulo, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             Text(
@@ -195,6 +199,14 @@ private fun TarjetaHistorial(servicio: Servicio, autor: String, onClick: () -> U
                 fontSize = 13.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+            if (servicio.cliente.isNotBlank()) {
+                val reserva = if (servicio.reserva.isNotBlank()) " · ${servicio.reserva}" else ""
+                Text(
+                    "${servicio.cliente}$reserva",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
             Text(t.responsible(autor), fontSize = 13.sp)
             HorizontalDivider()
             if (servicio.respondidoEn != null) {

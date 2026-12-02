@@ -96,6 +96,8 @@ interface Textos {
     fun estado(valor: EstadoServicio): String
     fun idioma(valor: Idioma): String
     fun modalidad(valor: Modalidad): String
+    fun estadoAsignacion(codigo: String?): String
+    fun etiquetaCampo(campo: String): String
 
     val connectionOffline: String
     val connectionOnline: String
@@ -164,6 +166,15 @@ interface Textos {
     val servicesClearFilters: String
     val today: String
     val lunchIncluded: String
+    val servicesHelp: String
+    val servicesHelpTitle: String
+    val servicesHelpIntro: String
+    val servicesHelpPartsTitle: String
+    val servicesHelpStatesTitle: String
+    val servicesHelpAssignmentTitle: String
+    val servicesHelpParts: List<Pair<String, String>>
+    val servicesHelpStates: List<Pair<String, String>>
+    val servicesHelpAssignment: List<Pair<String, String>>
 
     val historyTitle: String
     val historyGeneral: String
@@ -352,6 +363,7 @@ interface Textos {
     val msgSignInAgain: String
     val msgOperationFailed: String
     val msgDataAccessFailed: String
+    val msgApiUnavailable: String
     val msgAgendaReadFailed: String
     val msgAvailabilitySavedLocal: String
     val msgSaveFailed: String
@@ -417,6 +429,27 @@ object TextosEspanol : Textos {
         Modalidad.TRANSFER -> "Transfer"
         Modalidad.GUIDED_SERVICE -> "Servicio guiado"
         Modalidad.EXCURSION -> "Excursión"
+    }
+
+    override fun estadoAsignacion(codigo: String?): String = when (codigo) {
+        "CF" -> "CF · Confirmado por staff"
+        "RQ" -> "RQ · En solicitud"
+        "DL" -> "DL · Eliminado"
+        "CX" -> "CX · Cancelado"
+        null -> "Sin asignar"
+        else -> codigo
+    }
+
+    override fun etiquetaCampo(campo: String): String = when (campo) {
+        "srv" -> "Srv"
+        "oficina" -> "Oficina"
+        "cliente" -> "Cliente"
+        "reserva" -> "Reserva"
+        "pasajero" -> "Pasajero"
+        "vehiculo" -> "Vehículo"
+        "statusPL" -> "StatusPL"
+        "notas" -> "Notas"
+        else -> campo
     }
 
     override val connectionOffline = "Sin Internet · consultando datos locales"
@@ -486,6 +519,38 @@ object TextosEspanol : Textos {
     override val servicesClearFilters = "Limpiar filtros"
     override val today = "HOY"
     override val lunchIncluded = "Almuerzo incluido"
+    override val servicesHelp = "¿Cómo leer los servicios?"
+    override val servicesHelpTitle = "¿Cómo leer un servicio?"
+    override val servicesHelpIntro =
+        "Cada tarjeta reúne la información clave del servicio. Este es el significado de cada parte y de los estados."
+    override val servicesHelpPartsTitle = "Partes de un servicio"
+    override val servicesHelpStatesTitle = "Estados del servicio"
+    override val servicesHelpAssignmentTitle = "Estados de asignación (CF, RQ…)"
+    override val servicesHelpParts = listOf(
+        "Fecha y hora" to "Cuándo está programado el servicio.",
+        "Título" to "Nombre o tipo de servicio.",
+        "Ruta" to "Punto de recogida y destino.",
+        "Estado" to "Situación actual del servicio.",
+        "Modalidad" to "Transfer, servicio guiado o excursión.",
+        "Idioma" to "Idioma requerido para atender el servicio.",
+        "Asignación" to "Código del estado de la asignación (CF, RQ, DL, CX).",
+        "Cliente y reserva" to "Cliente asociado y número de reserva.",
+        "Almuerzo" to "Indica si el servicio incluye almuerzo.",
+        "ID y oficina" to "Identificador y oficina del servicio."
+    )
+    override val servicesHelpStates = listOf(
+        "Pendiente" to "Aún espera respuesta del asignado.",
+        "Confirmada" to "El asignado aceptó el servicio.",
+        "Completada" to "El servicio terminó y está en el historial.",
+        "Rechazada" to "El asignado rechazó el servicio."
+    )
+    override val servicesHelpAssignment = listOf(
+        "CF" to "Confirmado por staff.",
+        "RQ" to "En solicitud.",
+        "DL" to "Eliminado.",
+        "CX" to "Cancelado.",
+        "Sin asignar" to "Todavía no tiene asignación en plataforma."
+    )
 
     override val historyTitle = "Historial"
     override val historyGeneral = "HISTORIAL GENERAL"
@@ -692,6 +757,7 @@ object TextosEspanol : Textos {
     override val msgSignInAgain = "Debes iniciar sesión nuevamente."
     override val msgOperationFailed = "No se pudo completar la operación."
     override val msgDataAccessFailed = "No se pudo acceder a los datos. Intenta nuevamente."
+    override val msgApiUnavailable = "No se pudo consultar la API de Southbound. Se muestran los datos locales."
     override val msgAgendaReadFailed = "No se pudo leer tu agenda. Intenta nuevamente."
     override val msgAvailabilitySavedLocal = "Disponibilidad guardada en este dispositivo. Se sincronizará al recuperar la conexión."
     override val msgSaveFailed = "No se pudo guardar. Intenta nuevamente."
@@ -757,6 +823,27 @@ object TextosIngles : Textos {
         Modalidad.TRANSFER -> "Transfer"
         Modalidad.GUIDED_SERVICE -> "Guided service"
         Modalidad.EXCURSION -> "Excursion"
+    }
+
+    override fun estadoAsignacion(codigo: String?): String = when (codigo) {
+        "CF" -> "CF · Confirmed by staff"
+        "RQ" -> "RQ · Requested"
+        "DL" -> "DL · Deleted"
+        "CX" -> "CX · Cancelled"
+        null -> "Unassigned"
+        else -> codigo
+    }
+
+    override fun etiquetaCampo(campo: String): String = when (campo) {
+        "srv" -> "Srv"
+        "oficina" -> "Office"
+        "cliente" -> "Client"
+        "reserva" -> "Booking"
+        "pasajero" -> "Passenger"
+        "vehiculo" -> "Vehicle"
+        "statusPL" -> "StatusPL"
+        "notas" -> "Notes"
+        else -> campo
     }
 
     override val connectionOffline = "No Internet · viewing local data"
@@ -826,6 +913,38 @@ object TextosIngles : Textos {
     override val servicesClearFilters = "Clear filters"
     override val today = "TODAY"
     override val lunchIncluded = "Lunch included"
+    override val servicesHelp = "How to read services?"
+    override val servicesHelpTitle = "How to read a service?"
+    override val servicesHelpIntro =
+        "Each card groups the key information for a service. Here is what each part and status means."
+    override val servicesHelpPartsTitle = "Parts of a service"
+    override val servicesHelpStatesTitle = "Service states"
+    override val servicesHelpAssignmentTitle = "Assignment states (CF, RQ…)"
+    override val servicesHelpParts = listOf(
+        "Date and time" to "When the service is scheduled.",
+        "Title" to "Service name or type.",
+        "Route" to "Pickup point and destination.",
+        "Status" to "Current situation of the service.",
+        "Modality" to "Transfer, guided service or excursion.",
+        "Language" to "Language required to serve the service.",
+        "Assignment" to "Assignment status code (CF, RQ, DL, CX).",
+        "Client and booking" to "Associated client and booking number.",
+        "Lunch" to "Whether the service includes lunch.",
+        "ID and office" to "Service identifier and office."
+    )
+    override val servicesHelpStates = listOf(
+        "Pending" to "Still awaiting the assignee's response.",
+        "Confirmed" to "The assignee accepted the service.",
+        "Completed" to "The service finished and is in history.",
+        "Rejected" to "The assignee rejected the service."
+    )
+    override val servicesHelpAssignment = listOf(
+        "CF" to "Confirmed by staff.",
+        "RQ" to "Requested.",
+        "DL" to "Deleted.",
+        "CX" to "Cancelled.",
+        "Unassigned" to "No assignment in the platform yet."
+    )
 
     override val historyTitle = "History"
     override val historyGeneral = "GENERAL HISTORY"
@@ -1032,6 +1151,7 @@ object TextosIngles : Textos {
     override val msgSignInAgain = "Please sign in again."
     override val msgOperationFailed = "The operation could not be completed."
     override val msgDataAccessFailed = "Could not access the data. Please try again."
+    override val msgApiUnavailable = "Could not reach the Southbound API. Showing local data."
     override val msgAgendaReadFailed = "Could not read your schedule. Please try again."
     override val msgAvailabilitySavedLocal = "Availability saved on this device. It will sync when the connection returns."
     override val msgSaveFailed = "Could not save. Please try again."

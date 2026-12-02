@@ -69,7 +69,16 @@ data class Servicio(
     val calificadoPor: String? = null,
     val calificadoEn: String? = null,
     val reasignadoPor: String? = null,
-    val reasignadoEn: String? = null
+    val reasignadoEn: String? = null,
+    val srv: String = "",
+    val statusPL: String? = null,
+    val oficina: String = "",
+    val cliente: String = "",
+    val reserva: String = "",
+    val pasajeroNombre: String = "",
+    val vehiculo: String = "",
+    val notas: String = "",
+    val asignacionActualizadoEn: String? = null
 ) {
     val inicioProgramado: LocalDateTime
         get() = LocalDateTime.of(LocalDate.parse(fecha), LocalTime.parse(hora))

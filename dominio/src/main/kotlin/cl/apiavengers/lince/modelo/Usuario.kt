@@ -17,5 +17,6 @@ data class Usuario(
     val telefono: String = "+56 9 0000 0000",
     val disponibilidad: Disponibilidad = Disponibilidad.DISPONIBLE,
     val zona: String = "Zona central",
-    val idiomas: List<Idioma> = listOf(Idioma.ESPANOL)
+    val idiomas: List<Idioma> = listOf(Idioma.ESPANOL),
+    val evaluacion: Double? = null
 )

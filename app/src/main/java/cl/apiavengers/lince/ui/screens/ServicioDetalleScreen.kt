@@ -145,6 +145,7 @@ fun ServicioDetalleScreen(
                 )
                 ChipModalidad(servicio.modalidad)
                 ChipIdioma(servicio.idiomaRequerido)
+                if (servicio.statusPL != null) ChipStatusPL(servicio.statusPL)
             }
 
             Seccion(t.serviceInfo) {
@@ -152,6 +153,13 @@ fun ServicioDetalleScreen(
                 FilaDato(t.time, servicio.hora)
                 FilaDato(t.pickupPoint, servicio.recogida)
                 FilaDato(t.destination, servicio.destino)
+                if (servicio.oficina.isNotBlank()) FilaDato(t.etiquetaCampo("oficina"), servicio.oficina)
+                if (servicio.srv.isNotBlank()) FilaDato(t.etiquetaCampo("srv"), servicio.srv)
+                if (servicio.cliente.isNotBlank()) FilaDato(t.etiquetaCampo("cliente"), servicio.cliente)
+                if (servicio.reserva.isNotBlank()) FilaDato(t.etiquetaCampo("reserva"), servicio.reserva)
+                if (servicio.pasajeroNombre.isNotBlank()) FilaDato(t.etiquetaCampo("pasajero"), servicio.pasajeroNombre)
+                if (servicio.vehiculo.isNotBlank()) FilaDato(t.etiquetaCampo("vehiculo"), servicio.vehiculo)
+                if (servicio.statusPL != null) FilaDato(t.etiquetaCampo("statusPL"), t.estadoAsignacion(servicio.statusPL))
                 if (servicio.hotelRecogida.isNotBlank() && servicio.hotelRecogida != servicio.recogida) {
                     FilaDato(t.pickupHotel, servicio.hotelRecogida)
                 }
@@ -161,7 +169,8 @@ fun ServicioDetalleScreen(
                 FilaDato(t.passengers, "${servicio.pasajeros}")
                 FilaDato(t.tourDays, "${servicio.diasTour}")
                 FilaDato(t.lunch, if (servicio.almuerzoIncluido) t.included else t.notIncluded)
-                FilaDato(t.fare, montoClp(servicio.tarifa))
+                if (servicio.tarifa > 0) FilaDato(t.fare, montoClp(servicio.tarifa))
+                if (servicio.notas.isNotBlank()) FilaDato(t.etiquetaCampo("notas"), servicio.notas)
             }
 
             if (servicio.resenaHistorica.isNotBlank()) {
@@ -449,7 +458,7 @@ fun ServicioDetalleScreen(
 @Composable
 private fun Seccion(titulo: String, contenido: @Composable ColumnScope.() -> Unit) {
     LinceCard(
-        fondo = Colores.superficieNeutra,
+        fondo = MaterialTheme.colorScheme.surfaceVariant,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -2,6 +2,7 @@ package cl.apiavengers.lince.viewmodel
 
 import android.app.Application
 
+import androidx.lifecycle.viewModelScope
 import cl.apiavengers.lince.datos.local.ColaSincronizacion
 import cl.apiavengers.lince.datos.RepositorioDisponibilidad
 import cl.apiavengers.lince.modelo.DisponibilidadUiState
@@ -10,6 +11,7 @@ import cl.apiavengers.lince.modelo.Usuario
 import io.mockk.coEvery
 import io.mockk.mockk
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.*
 import org.junit.Rule
@@ -32,6 +34,8 @@ class DisponibilidadViewModelTest {
         mainDispatcherRule.testDispatcher.scheduler.advanceUntilIdle()
         vm.seleccionarFecha(LocalDate.now().plusDays(1))
         vm.cambiarBloqueo(true)
+        vm.viewModelScope.cancel()
+        mainDispatcherRule.testDispatcher.scheduler.advanceUntilIdle()
     }
 
 }
