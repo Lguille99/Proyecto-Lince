@@ -295,29 +295,3 @@ fun ResumenCoordinacionScreen(
         }
     }
 }
-
-@Composable
-fun ResumenCoordinacionScreenPreview() {
-    val t = cl.apiavengers.lince.ui.idioma.textos
-    androidx.compose.material3.MaterialTheme {
-        ResumenCoordinacionScreen(
-            vm = remember { LinceViewModel(androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext) },
-            onServicios = { },
-            onHistorial = { },
-            onEquipo = { },
-            onPerfil = { },
-            onCerrarSesion = { },
-            onServicioClick = { },
-            onAyudaClick = { }
-        )
-    }
-}
-
-@Preview(
-    showBackground = true,
-    showSystemUi = true
-)
-@Composable
-fun ResumenCoordinacionScreenPreviewWrapper() {
-    ResumenCoordinacionScreenPreview()
-}

@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.MoreVert
@@ -42,6 +43,7 @@ fun LinceTopBar(
     // Navy estructural dinámico según el brillo del fondo (Modo Claro vs Oscuro)
     val esOscuro = MaterialTheme.colorScheme.background == CanvasOscuro
     val navyBg = if (esOscuro) NavyEstructuralOscuro else NavyEstructuralClaro
+    val ayudaTexto = textos().guideHelp
 
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -78,14 +80,14 @@ fun LinceTopBar(
                 }
             }
             onAyudaClick?.let { onClick ->
-                IconButton(onClick = onClick, modifiers = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)) {
+                IconButton(onClick = onClick, modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)) {
                     Text(
                         "?",
                         color = Color.White,
                         fontSize = 22.sp,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.semantics {
-                            contentDescription = textos().guideHelp
+                            contentDescription = ayudaTexto
                         }
                     )
                 }

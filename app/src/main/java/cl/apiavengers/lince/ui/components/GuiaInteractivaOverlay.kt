@@ -172,44 +172,6 @@ fun GuiaInteractivaOverlay(
 }
 }
 
-@Preview(
-    showBackground = true,
-    showSystemUi = true
-)
-@Composable
-fun GuiaInteractivaOverlayPreview() {
-    val contexto = android.content.ContextThemeWrapper(
-        androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext,
-        androidx.compose.ui.unit.dp
-    )
-    val t = cl.apiavengers.lince.ui.idioma.textos
-    val overlay = remember { cl.apiavengers.lince.ui.components.GuiaInteractivaOverlay(
-        pasos = listOf(
-            cl.apiavengers.lince.ui.guia.PasoGuia(
-                id = "1",
-                titulo = t.guideStep(1, 3),
-                cuerpo = "Paso de prueba"
-            )
-        ),
-        indice = 0,
-        total = 1,
-        objetivo = null,
-        onAnterior = { },
-        onSiguiente = { },
-        onSaltar = { }
-    )}
-    MaterialTheme {
-        GuiaInteractivaOverlay(
-            paso = overlay.pasos[0],
-            indice = overlay.indice,
-            total = overlay.total,
-            objetivo = overlay.objetivo,
-            onAnterior = overlay.onAnterior,
-            onSiguiente = { overlay.onSiguiente() },
-            onSaltar = { overlay.onSaltar() }
-        )
-    }
-}
                 }
         ) {
             val foco = Rect(izquierda, arriba, derecha, abajo)

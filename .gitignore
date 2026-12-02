@@ -6,6 +6,9 @@
 *.iml
 .DS_Store
 
+# Dependencias Node (tests supabase)
+node_modules/
+
 # Credenciales y configuración local (NUNCA subir)
 local.properties
 .env

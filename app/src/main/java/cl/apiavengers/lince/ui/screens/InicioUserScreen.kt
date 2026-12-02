@@ -160,33 +160,6 @@ fun InicioUserScreen(
 }
 
 @Composable
-fun InicioUserScreenPreview() {
-    val vm = remember { LinceViewModel(androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext) }
-    val t = cl.apiavengers.lince.ui.idioma.textos
-    androidx.compose.material3.MaterialTheme {
-        InicioUserScreen(
-            vm = vm,
-            onNavigateToServicios = { },
-            onNavigateToAgenda = { },
-            onNavigateToEquipo = { },
-            onNavigateToPerfil = { },
-            onNavigateToHistorial = { },
-            onServicioClick = { },
-            onAyudaClick = { }
-        )
-    }
-}
-
-@Preview(
-    showBackground = true,
-    showSystemUi = true
-)
-@Composable
-fun InicioUserScreenPreviewWrapper() {
-    InicioUserScreenPreview()
-}
-
-@Composable
 private fun TarjetaResumenServicio(
     servicio: cl.apiavengers.lince.modelo.Servicio,
     onClick: () -> Unit,
