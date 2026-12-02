@@ -434,6 +434,8 @@ object TextosEspanol : Textos {
     override fun estadoAsignacion(codigo: String?): String = when (codigo) {
         "CF" -> "CF · Confirmado por staff"
         "RQ" -> "RQ · En solicitud"
+        "DI" -> "DI · En distribución"
+        "OK" -> "OK · Finalizado"
         "DL" -> "DL · Eliminado"
         "CX" -> "CX · Cancelado"
         null -> "Sin asignar"
@@ -547,8 +549,8 @@ object TextosEspanol : Textos {
     override val servicesHelpAssignment = listOf(
         "CF" to "Confirmado por staff.",
         "RQ" to "En solicitud.",
-        "DL" to "Eliminado.",
-        "CX" to "Cancelado.",
+        "DI" to "En distribución.",
+        "OK" to "Finalizado.",
         "Sin asignar" to "Todavía no tiene asignación en plataforma."
     )
 

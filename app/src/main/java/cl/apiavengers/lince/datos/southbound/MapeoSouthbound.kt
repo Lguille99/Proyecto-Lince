@@ -210,11 +210,14 @@ private fun estadoDe(servicio: ServicioSouthbound, activo: Boolean): EstadoServi
     if (!activo) {
         val cancelado = servicio.estadoServicio == "XX" ||
             servicio.statusPL == "CX" ||
-            servicio.statusPL == "DL"
+            servicio.statusPL == "DL" ||
+            servicio.statusPL == "DI" ||
+            servicio.statusPL == "OK"
         return if (cancelado) EstadoServicio.RECHAZADA else EstadoServicio.COMPLETADA
     }
     return when (servicio.estadoServicio) {
         "RQ", "WL" -> EstadoServicio.PENDIENTE
+        "DI", "OK" -> EstadoServicio.CONFIRMADA
         "XX" -> EstadoServicio.RECHAZADA
         else -> EstadoServicio.CONFIRMADA
     }
