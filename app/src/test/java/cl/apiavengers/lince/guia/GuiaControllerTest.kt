@@ -163,7 +163,7 @@ class GuiaControllerTest {
     }
 
     @Test
-    fun `IdiomaApp.INGLES pasos sin jerga tecnica`() = runTest {
+    fun IdiomaAppINGLESPasosSinJergaTecnica() = runTest {
         val prohibidas = listOf(
             "geocerca", "sincronizar", "check-in", "eventoClienteId", "capturadoEn", "origenOffline"
         )
