@@ -323,6 +323,11 @@ interface Textos {
     val performance: String
     val noRatings: String
     val accumulatedLabel: String
+    val commissionsTitle: String
+    val commissionsHint: String
+    val badgeConfirmed: String
+    val badgeLate: String
+    val badgeTeam: String
     val activeServices: String
     val noActiveServicesAssigned: String
     val tapService: String
@@ -716,6 +721,11 @@ object TextosEspanol : Textos {
     override val performance = "Desempeño"
     override val noRatings = "Sin calificaciones"
     override val accumulatedLabel = "Acumulado"
+    override val commissionsTitle = "Comisiones"
+    override val commissionsHint = "Total de comisiones acumuladas"
+    override val badgeConfirmed = "Confirmado"
+    override val badgeLate = "Tarde"
+    override val badgeTeam = "Equipo"
     override val activeServices = "Servicios activos"
     override val noActiveServicesAssigned = "Sin servicios activos asignados."
     override val tapService = "Toca un servicio para ver el detalle."
@@ -1111,6 +1121,11 @@ object TextosIngles : Textos {
     override val performance = "Performance"
     override val noRatings = "No ratings"
     override val accumulatedLabel = "Total earned"
+    override val commissionsTitle = "Commissions"
+    override val commissionsHint = "Total commissions earned"
+    override val badgeConfirmed = "Confirmed"
+    override val badgeLate = "Late"
+    override val badgeTeam = "Team"
     override val activeServices = "Active services"
     override val noActiveServicesAssigned = "No active services assigned."
     override val tapService = "Tap a service to view details."

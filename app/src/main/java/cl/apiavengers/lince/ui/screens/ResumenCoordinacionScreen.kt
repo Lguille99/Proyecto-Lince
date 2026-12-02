@@ -41,10 +41,39 @@ import cl.apiavengers.lince.ui.guia.ObjetivosGuia
 import cl.apiavengers.lince.ui.idioma.textos
 import cl.apiavengers.lince.ui.selloFechaHora
 import cl.apiavengers.lince.ui.theme.Colores
+import cl.apiavengers.lince.modelo.EstadoServicio
 import cl.apiavengers.lince.modelo.LlegadaEnRevisionUi
 import cl.apiavengers.lince.modelo.MotivoRevision
+import cl.apiavengers.lince.modelo.Servicio
 import cl.apiavengers.lince.viewmodel.LinceViewModel
+import java.time.LocalDate
+import java.time.LocalTime
 import kotlin.math.roundToInt
+
+fun calcularBadgesCoordinador(
+    servicio: Servicio,
+    llegadasEnRevision: List<LlegadaEnRevisionUi>,
+    ahoraFecha: LocalDate = LocalDate.now(),
+    ahoraHora: LocalTime = LocalTime.now()
+): List<String> {
+    val badges = mutableListOf<String>()
+    if (servicio.estado == EstadoServicio.CONFIRMADA) badges += "Confirmado"
+    val tardePorRevision = llegadasEnRevision.any {
+        it.servicioId == servicio.id
+    }
+    val tardePorAtraso = try {
+        val fecha = LocalDate.parse(servicio.fecha)
+        val hora = LocalTime.parse(servicio.hora)
+        val programado = fecha.atTime(hora)
+        val ahora = ahoraFecha.atTime(ahoraHora)
+        servicio.inicioEn == null && ahora.isAfter(programado)
+    } catch (_: Exception) {
+        false
+    }
+    if (tardePorRevision || tardePorAtraso) badges += "Tarde"
+    if (servicio.asignadoA.isNotBlank()) badges += "Equipo"
+    return badges
+}
 
 @Composable
 fun ResumenCoordinacionScreen(
@@ -254,6 +283,18 @@ fun ResumenCoordinacionScreen(
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.SemiBold
                                 )
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    calcularBadgesCoordinador(servicio, estado.llegadasEnRevision).forEach { badge ->
+                                        val (label, color) = when (badge) {
+                                            "Confirmado" -> t.badgeConfirmed to MaterialTheme.colorScheme.secondary
+                                            "Tarde" -> t.badgeLate to MaterialTheme.colorScheme.error
+                                            else -> t.badgeTeam to MaterialTheme.colorScheme.primary
+                                        }
+                                        Surface(color = color.copy(alpha = 0.15f), shape = RoundedCornerShape(999.dp)) {
+                                            Text(label, modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp), fontSize = 11.sp, color = color, fontWeight = FontWeight.SemiBold)
+                                        }
+                                    }
+                                }
                                 val latitud = servicio.ultimaLatitud
                                 val longitud = servicio.ultimaLongitud
                                 if (latitud != null && longitud != null) {

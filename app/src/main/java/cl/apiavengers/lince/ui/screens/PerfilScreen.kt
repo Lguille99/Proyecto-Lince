@@ -156,6 +156,21 @@ fun PerfilScreen(
                 }
             }
 
+            if (usuario?.rol == cl.apiavengers.lince.modelo.Rol.GUIA) {
+                LinceCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(t.commissionsTitle, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                        Text(
+                            montoClp(vm.totalGanado(usuario.id)),
+                            fontSize = 22.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Colores.primario
+                        )
+                        Text(t.commissionsHint, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+
             LinceInputField(
                 etiqueta = t.profileId,
                 valor = usuario?.id.orEmpty(),

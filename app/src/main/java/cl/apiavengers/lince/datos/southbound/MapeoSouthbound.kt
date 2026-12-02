@@ -206,7 +206,7 @@ private fun tipoDe(tipo: String): String = when (tipo.uppercase()) {
     else -> "Transfer"
 }
 
-private fun estadoDe(servicio: ServicioSouthbound, activo: Boolean): EstadoServicio {
+internal fun estadoDe(servicio: ServicioSouthbound, activo: Boolean): EstadoServicio {
     if (!activo) {
         val cancelado = servicio.estadoServicio == "XX" ||
             servicio.statusPL == "CX" ||
