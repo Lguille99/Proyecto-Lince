@@ -1,6 +1,7 @@
 package cl.apiavengers.lince.datos.local
 
 import java.time.LocalDateTime
+import java.time.temporal.ChronoUnit
 import java.util.UUID
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,7 +25,8 @@ enum class TipoOperacionSync {
 data class OperacionPendiente(
     val tipo: TipoOperacionSync,
     val servicioId: String? = null,
-    val detalle: String = ""
+    val detalle: String = "",
+    val usuarioId: String? = null
 )
 
 interface Sincronizador {
@@ -45,51 +47,72 @@ class ColaSincronizacion(private val dao: OperacionPendienteDao) {
                 tipo = operacion.tipo.name,
                 servicioId = operacion.servicioId,
                 detalle = operacion.detalle,
+                usuarioId = operacion.usuarioId,
                 creadoEn = LocalDateTime.now().withNano(0).toString(),
                 estado = EstadoOperacion.PENDIENTE.name,
                 idempotencyKey = UUID.randomUUID().toString()
             )
         )
-        actualizarPendientes()
+        actualizarPendientes(operacion.usuarioId)
         return id
     }
 
-    fun pendientes(): List<OperacionPendienteEntity> =
+    fun pendientesPara(usuarioId: String?): List<OperacionPendienteEntity> =
         dao.consultarPorEstado(EstadoOperacion.PENDIENTE.name)
+            .filter { it.usuarioId == usuarioId }
+
+    fun contarPara(usuarioId: String?): Int =
+        pendientesPara(usuarioId).size
 
     fun contar(): Int = dao.contarPorEstado(EstadoOperacion.PENDIENTE.name)
 
-    fun actualizarPendientes() {
-        _pendientes.value = contar()
+    fun actualizarPendientes(usuarioId: String? = null) {
+        _pendientes.value = contarPara(usuarioId)
     }
 
-    suspend fun sincronizar(sincronizador: Sincronizador): Int = candado.withLock {
-        reintentarErrores()
+    private fun enPeriodoDeEspera(operacion: OperacionPendienteEntity): Boolean {
+        val intentos = operacion.intentos
+        if (intentos == 0) return false
+        val ultimoIntento = operacion.ultimoIntentoEn ?: operacion.creadoEn
+        val fechaUltimoIntento = LocalDateTime.parse(ultimoIntento)
+        // Backoff gradual: 0 min tras 1ª falla, 5 min tras 2ª, 15 min tras 3ª, 1h tras 4ª, 4h tras 5ª, 12h después
+        val minutosEspera = when (intentos) {
+            0, 1 -> 0
+            2 -> 5
+            3 -> 15
+            4 -> 60
+            5 -> 240
+            else -> 720
+        }
+        return fechaUltimoIntento.plusMinutes(minutosEspera.toLong()) > LocalDateTime.now()
+    }
+
+    suspend fun sincronizar(sincronizador: Sincronizador, usuarioId: String?): Int = candado.withLock {
         var enviadas = 0
-        pendientes().forEach { operacion ->
+        var restantes = 0
+        pendientesPara(usuarioId).forEach { operacion ->
+            if (enPeriodoDeEspera(operacion)) {
+                restantes++
+                return@forEach
+            }
             val exito = runCatching { sincronizador.enviar(operacion) }.getOrDefault(false)
+            val ahora = LocalDateTime.now().withNano(0).toString()
             if (exito) {
                 dao.actualizarEstado(operacion.id, EstadoOperacion.SINCRONIZADA.name)
                 enviadas++
             } else {
-                dao.actualizarEstado(operacion.id, EstadoOperacion.ERROR.name)
+                // Mantener en PENDIENTE hasta recibir confirmación del servidor
                 dao.registrarIntento(operacion.id)
+                dao.actualizarUltimoIntento(operacion.id, ahora)
+                restantes++
             }
         }
-        actualizarPendientes()
+        actualizarPendientes(usuarioId)
         enviadas
     }
 
     fun limpiarSincronizadas() {
         dao.borrarPorEstado(EstadoOperacion.SINCRONIZADA.name)
-        actualizarPendientes()
-    }
-
-    fun reintentarErrores() {
-        dao.consultarPorEstado(EstadoOperacion.ERROR.name).forEach { operacion ->
-            dao.actualizarEstado(operacion.id, EstadoOperacion.PENDIENTE.name)
-        }
-        actualizarPendientes()
     }
 
     companion object {

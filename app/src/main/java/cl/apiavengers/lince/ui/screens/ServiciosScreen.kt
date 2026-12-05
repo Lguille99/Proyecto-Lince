@@ -270,7 +270,10 @@ private fun TarjetaServicio(servicio: Servicio, onClick: () -> Unit) {
                 fontSize = 14.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 ChipEstadoServicio(servicio.estado)
                 ChipModalidad(servicio.modalidad)
                 ChipIdioma(servicio.idiomaRequerido)

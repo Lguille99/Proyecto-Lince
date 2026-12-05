@@ -48,7 +48,8 @@ fun LinceTopBar(
     Surface(
         modifier = modifier.fillMaxWidth(),
         color = navyBg,
-        contentColor = Color.White
+        contentColor = Color.White,
+        shadowElevation = 2.dp
     ) {
         Row(
             modifier = Modifier

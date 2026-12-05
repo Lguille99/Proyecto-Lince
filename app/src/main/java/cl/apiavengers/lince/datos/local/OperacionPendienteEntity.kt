@@ -19,8 +19,10 @@ data class OperacionPendienteEntity(
     val servicioId: String?,
     val detalle: String,
     val creadoEn: String,
+    val usuarioId: String? = null,
     val estado: String = EstadoOperacion.PENDIENTE.name,
     val intentos: Int = 0,
+    val ultimoIntentoEn: String? = null,
     val idempotencyKey: String = ""
 )
 
@@ -40,6 +42,9 @@ interface OperacionPendienteDao {
 
     @Query("UPDATE operaciones_pendientes SET intentos = intentos + 1 WHERE id = :id")
     fun registrarIntento(id: Long)
+
+    @Query("UPDATE operaciones_pendientes SET ultimoIntentoEn = :ultimoIntentoEn WHERE id = :id")
+    fun actualizarUltimoIntento(id: Long, ultimoIntentoEn: String)
 
     @Query("DELETE FROM operaciones_pendientes WHERE estado = :estado")
     fun borrarPorEstado(estado: String)
