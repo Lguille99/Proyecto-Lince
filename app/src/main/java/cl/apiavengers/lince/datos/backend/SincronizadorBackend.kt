@@ -5,10 +5,11 @@ import cl.apiavengers.lince.datos.local.Sincronizador
 import org.json.JSONObject
 
 class SincronizadorBackend(
+    private val bearer: String?,
     private val api: BackendApi = BackendRed.api()
 ) : Sincronizador {
     override suspend fun enviar(operacion: OperacionPendienteEntity): Boolean {
-        val token = TokenAlmacen.bearer() ?: return false
+        if (bearer == null) return false
         return try {
             when (operacion.tipo) {
                 "CONFIRMAR" -> {
@@ -16,7 +17,7 @@ class SincronizadorBackend(
                         servicioId = operacion.servicioId.orEmpty(),
                         tipo = "CONFIRMACION"
                     )
-                    api.crearHito(token, body).isSuccessful
+                    api.crearHito(bearer, body).isSuccessful
                 }
                 "RECHAZAR" -> {
                     val motivo = runCatching { JSONObject(operacion.detalle).optString("motivo") }.getOrNull()
@@ -25,11 +26,10 @@ class SincronizadorBackend(
                         tipo = "RECHAZO",
                         motivoRechazo = motivo
                     )
-                    api.crearHito(token, body).isSuccessful
+                    api.crearHito(bearer, body).isSuccessful
                 }
                 "CHECK_IN" -> {
                     val json = runCatching { JSONObject(operacion.detalle) }.getOrNull()
-                    // Campos nuevos con fallback seguro para operaciones antiguas
                     val eventoClienteId = json?.optString("eventoClienteId")
                     val capturadoEn = json?.optString("capturadoEn")
                     val precisionM = json?.optDouble("precisionM")
@@ -47,7 +47,7 @@ class SincronizadorBackend(
                         capturadoEn = capturadoEn ?: null,
                         origenOffline = origenOffline
                     )
-                    api.checkIn(token, body).isSuccessful
+                    api.checkIn(bearer, body).isSuccessful
                 }
                 "CHECK_OUT" -> {
                     val json = runCatching { JSONObject(operacion.detalle) }.getOrNull()
@@ -58,15 +58,35 @@ class SincronizadorBackend(
                         precisionM = json?.optDouble("precision")?.takeIf { !it.isNaN() },
                         observaciones = json?.optString("observaciones")
                     )
-                    api.checkOut(token, body).isSuccessful
+                    api.checkOut(bearer, body).isSuccessful
                 }
                 "DISPONIBILIDAD" -> {
                     val json = runCatching { JSONObject(operacion.detalle) }.getOrNull()
-                    val body = DisponibilidadRequestBackend(
-                        fecha = json?.optString("fecha").orEmpty(),
-                        motivo = json?.optString("motivo")
-                    )
-                    api.bloquearDisponibilidad(token, body).isSuccessful
+                    val fecha = json?.optString("fecha")?.takeIf { it.isNotBlank() }
+                        ?: Regex("""\d{4}-\d{2}-\d{2}""").find(operacion.detalle)?.value
+                        ?: return false
+                    val motivo = json?.optString("motivo")?.takeIf { it.isNotBlank() }
+                        ?: when {
+                            operacion.detalle.contains("disponible") -> "disponible"
+                            operacion.detalle.contains("bloqueado") -> "bloqueado"
+                            else -> null
+                        }
+                    val bloqueado = when (motivo) {
+                        "disponible" -> false
+                        "bloqueado" -> true
+                        else -> true // payload antiguo ambiguo: solo se usaba para bloquear
+                    }
+                    if (bloqueado) {
+                        val response = api.bloquearDisponibilidad(bearer, DisponibilidadRequestBackend(fecha = fecha, motivo = motivo))
+                        response.isSuccessful || response.code() == 409
+                    } else {
+                        val listado = api.listarDisponibilidad(bearer)
+                        if (!listado.isSuccessful) return false
+                        val bloqueo = listado.body().orEmpty().firstOrNull { it.fecha == fecha }
+                            ?: return true // ya no existe bloqueo remoto para esa fecha
+                        val eliminado = api.eliminarDisponibilidad(bearer, bloqueo.id)
+                        eliminado.isSuccessful || eliminado.code() == 404
+                    }
                 }
                 "REPORTAR_UBICACION" -> {
                     val json = runCatching { JSONObject(operacion.detalle) }.getOrNull()
@@ -77,9 +97,9 @@ class SincronizadorBackend(
                         lng = json?.optDouble("lng"),
                         precisionM = json?.optDouble("precision")?.takeIf { !it.isNaN() }
                     )
-                    api.crearHito(token, body).isSuccessful
+                    api.crearHito(bearer, body).isSuccessful
                 }
-                else -> true
+                else -> false
             }
         } catch (_: Exception) {
             false

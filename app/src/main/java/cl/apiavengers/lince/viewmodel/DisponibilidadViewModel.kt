@@ -88,7 +88,8 @@ class DisponibilidadViewModel(
                     cola.encolar(
                         OperacionPendiente(
                             tipo = TipoOperacionSync.DISPONIBILIDAD,
-                            detalle = "Disponibilidad ${usuario.id} · ${actual.fecha} · $estadoDia"
+                            detalle = "{\"fecha\":\"${actual.fecha}\",\"motivo\":\"$estadoDia\"}",
+                            usuarioId = usuario.id
                         )
                     )
                 }

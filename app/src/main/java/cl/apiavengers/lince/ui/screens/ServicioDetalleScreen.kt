@@ -24,6 +24,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cl.apiavengers.lince.modelo.EstadoServicio
@@ -118,12 +119,20 @@ fun ServicioDetalleScreen(
         val acompanante = remember(estado.equipo, servicio.acompananteId) {
             servicio.acompananteId?.let { vm.obtenerPersona(it) }
         }
+        val etiquetas = remember(servicio.tipo, servicio.modalidad, servicio.idiomaRequerido, servicio.statusPL, t) {
+            etiquetasDetalleServicio(
+                servicio.tipo,
+                t.modalidad(servicio.modalidad),
+                t.idioma(servicio.idiomaRequerido),
+                servicio.statusPL?.let { it.ifBlank { t.unassigned } }
+            )
+        }
 
         Column(
             modifier = Modifier.fillMaxSize().padding(innerPadding)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+                verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -133,19 +142,22 @@ fun ServicioDetalleScreen(
                 ChipEstadoServicio(servicio.estado)
                 Text("${t.id} ${servicio.id}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Text(servicio.titulo, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+            Text(
+                servicio.titulo,
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold
+            )
             FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                ChipSuave(
-                    servicio.tipo,
-                    contenedor = MaterialTheme.colorScheme.primaryContainer,
-                    contenido = MaterialTheme.colorScheme.onPrimaryContainer
-                )
-                ChipModalidad(servicio.modalidad)
-                ChipIdioma(servicio.idiomaRequerido)
-                if (servicio.statusPL != null) ChipStatusPL(servicio.statusPL)
+                etiquetas.forEachIndexed { index, etiqueta ->
+                    ChipSuave(
+                        texto = etiqueta,
+                        contenedor = if (index == 0) MaterialTheme.colorScheme.primaryContainer else null,
+                        contenido = if (index == 0) MaterialTheme.colorScheme.onPrimaryContainer else null
+                    )
+                }
             }
 
             Seccion(t.serviceInfo) {
@@ -458,11 +470,11 @@ fun ServicioDetalleScreen(
 @Composable
 private fun Seccion(titulo: String, contenido: @Composable ColumnScope.() -> Unit) {
     LinceCard(
-        fondo = MaterialTheme.colorScheme.surfaceVariant,
+        fondo = MaterialTheme.colorScheme.surface,
         modifier = Modifier.fillMaxWidth()
     ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(titulo, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(titulo, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             contenido()
         }
     }
@@ -470,9 +482,24 @@ private fun Seccion(titulo: String, contenido: @Composable ColumnScope.() -> Uni
 
 @Composable
 private fun FilaDato(etiqueta: String, valor: String) {
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(etiqueta, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(valor, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.Top
+    ) {
+        Text(
+            etiqueta,
+            modifier = Modifier.weight(0.42f),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(
+            valor,
+            modifier = Modifier.weight(0.58f),
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Medium,
+            textAlign = TextAlign.End
+        )
     }
 }
 

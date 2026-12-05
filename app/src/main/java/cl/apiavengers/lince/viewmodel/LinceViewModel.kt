@@ -11,10 +11,11 @@ import cl.apiavengers.lince.datos.local.AlmacenEstadoRoom
 import cl.apiavengers.lince.datos.local.ColaSincronizacion
 import cl.apiavengers.lince.datos.local.LinceDatabase
 import cl.apiavengers.lince.datos.local.OperacionPendiente
-import cl.apiavengers.lince.datos.local.SincronizadorLocal
 import cl.apiavengers.lince.datos.local.TipoOperacionSync
 import cl.apiavengers.lince.datos.backend.BackendRed
+import cl.apiavengers.lince.datos.backend.LoginRequestBackend
 import cl.apiavengers.lince.datos.backend.ResolverRevisionRequestBackend
+import cl.apiavengers.lince.datos.backend.SincronizadorBackend
 import cl.apiavengers.lince.datos.backend.TokenAlmacen
 import cl.apiavengers.lince.datos.preferencias.Preferencias
 import cl.apiavengers.lince.datos.southbound.ProveedorDatosApi
@@ -103,14 +104,12 @@ class LinceViewModel(
             }
         }
         viewModelScope.launch {
-            withContext(ioDispatcher) { cola.actualizarPendientes() }
             ColaSincronizacion.pendientes.collect { pendientes ->
                 _uiState.update { it.copy(pendientesSincronizar = pendientes) }
-                if (pendientes > 0 && _uiState.value.conectado) sincronizarPendientes()
             }
         }
         viewModelScope.launch {
-            val pares = prefs.listarLlegadasPendientes()
+            val pares = withContext(ioDispatcher) { prefs.listarLlegadasPendientes() }
             val llegadas = pares.map { pair ->
                 val motivo = when (pair.second) {
                     "UBICACION_SIMULADA" -> MotivoRevision.UBICACION_SIMULADA
@@ -136,6 +135,7 @@ class LinceViewModel(
             sincronizando = base.sincronizando
         )
         val token = ++sesion
+        TokenAlmacen.limpiar()
 
         viewModelScope.launch {
             var errorLocal: String? = null
@@ -144,6 +144,46 @@ class LinceViewModel(
                 val perfil = withContext(ioDispatcher) {
                     repositorio.iniciarSesion(cuenta, clave)
                 }
+                val emailBackend = emailBackendPara(perfil.cuenta)
+                withContext(ioDispatcher) {
+                    preferencias.fijarUsuarioId(perfil.id)
+                    if (emailBackend == null) preferencias.limpiarSesion() else preferencias.fijarToken(null)
+                }
+                val estadoConUsuario = withContext(ioDispatcher) {
+                    estadoLocal(repositorio, perfil)
+                }
+                _uiState.value = estadoConUsuario
+
+                // Autenticar contra backend solo para cuentas demo con identidad remota conocida.
+                // No bloquea login local; si falla/no existe mapeo, no se reutiliza JWT anterior.
+                if (emailBackend != null) {
+                    viewModelScope.launch {
+                        try {
+                            val response = withContext(ioDispatcher) {
+                                BackendRed.api().login(LoginRequestBackend(email = emailBackend, password = clave))
+                            }
+                            if (token != sesion) return@launch
+                            val jwt = response.body()?.token?.takeIf { response.isSuccessful && it.isNotBlank() }
+                            if (jwt != null) {
+                                TokenAlmacen.token = jwt
+                                withContext(ioDispatcher) {
+                                    preferencias.fijarToken(jwt)
+                                    preferencias.fijarUsuarioId(perfil.id)
+                                }
+                                if (_uiState.value.conectado) sincronizarPendientes()
+                            } else {
+                                TokenAlmacen.limpiar()
+                                withContext(ioDispatcher) { preferencias.limpiarSesion(); preferencias.fijarUsuarioId(perfil.id) }
+                            }
+                        } catch (_: Exception) {
+                            if (token == sesion) {
+                                TokenAlmacen.limpiar()
+                                withContext(ioDispatcher) { preferencias.limpiarSesion(); preferencias.fijarUsuarioId(perfil.id) }
+                            }
+                        }
+                    }
+                }
+
                 val datosApi = proveedorApi?.let { proveedor ->
                     withContext(ioDispatcher) {
                         runCatching { proveedor.cargar(perfil) }.getOrNull()
@@ -173,23 +213,29 @@ class LinceViewModel(
                 }
             } catch (cancelacion: CancellationException) {
                 throw cancelacion
-            } catch (problema: IllegalArgumentException) {
-                errorLocal = PreferenciaIdioma.traducir(problema.message)
-                null
+            } catch (problema: Exception) {
+                errorLocal = PreferenciaIdioma.traducir(problema.message) ?: t.msgIncorrectCredentials
             }
 
             if (token != sesion) return@launch
-            _uiState.value = estadoIniciado ?: LinceUiState(
-                error = errorLocal ?: t.msgIncorrectCredentials,
-                conectado = base.conectado,
-                pendientesSincronizar = base.pendientesSincronizar,
-                ultimaSincronizacion = base.ultimaSincronizacion
-            )
+            if (errorLocal != null) {
+                _uiState.value = LinceUiState(
+                    cargando = false,
+                    conectado = base.conectado,
+                    pendientesSincronizar = base.pendientesSincronizar,
+                    ultimaSincronizacion = base.ultimaSincronizacion,
+                    error = errorLocal
+                )
+            }
         }
     }
 
     fun cerrarSesion() {
         sesion++
+        TokenAlmacen.limpiar()
+        viewModelScope.launch {
+            withContext(ioDispatcher) { preferencias.limpiarSesion() }
+        }
         repositorioLocal?.cerrarSesion()
         val base = _uiState.value
         _uiState.value = LinceUiState(
@@ -485,8 +531,8 @@ fun registrarCheckIn(
                     bloque(repositorio, usuario)
                 }
                 val pendientes = withContext(ioDispatcher) {
-                    operacion?.let { cola.encolar(it) }
-                    cola.contar()
+                    operacion?.let { cola.encolar(it.copy(usuarioId = actual.usuario?.id)) }
+                    cola.contarPara(actual.usuario?.id)
                 }
                 val estado = withContext(ioDispatcher) {
                     estadoLocal(repositorio, actualizado, mensaje = mensajeExito?.invoke() ?: exito, pendientes = pendientes)
@@ -509,12 +555,20 @@ fun registrarCheckIn(
     private fun sincronizarPendientes(mostrarMensaje: Boolean = false) {
         if (_uiState.value.sincronizando) return
         val token = sesion
+        val usuarioId = _uiState.value.usuario?.id
+        val bearer = TokenAlmacen.bearer()
+        if (usuarioId == null || bearer == null) {
+            if (mostrarMensaje) {
+                _uiState.update { it.copy(mensaje = t.msgSyncFailed, esError = true) }
+            }
+            return
+        }
         _uiState.update { it.copy(sincronizando = true) }
         viewModelScope.launch {
             try {
-                val pendientesAntes = withContext(ioDispatcher) { cola.contar() }
+                val pendientesAntes = withContext(ioDispatcher) { cola.contarPara(usuarioId) }
                 val enviadas = if (pendientesAntes > 0) {
-                    withContext(ioDispatcher) { cola.sincronizar(SincronizadorLocal()) }
+                    withContext(ioDispatcher) { cola.sincronizar(SincronizadorBackend(bearer), usuarioId) }
                 } else {
                     0
                 }
@@ -525,7 +579,7 @@ fun registrarCheckIn(
                 }
                 val pendientes = withContext(ioDispatcher) {
                     cola.limpiarSincronizadas()
-                    cola.contar()
+                    cola.contarPara(usuarioId)
                 }
                 if (token != sesion) return@launch
                 servicioIdConRevision?.let { revision ->
@@ -550,11 +604,14 @@ fun registrarCheckIn(
                         sincronizando = false,
                         pendientesSincronizar = pendientes,
                         ultimaSincronizacion = if (actualizarHora) ahora else it.ultimaSincronizacion,
-                        mensaje = if (mostrarMensaje) t.msgSyncCompleted(enviadas) else it.mensaje,
+                        mensaje = if (mostrarMensaje) {
+                            if (pendientes > 0) "${t.msgSyncCompleted(enviadas)} · ${t.msgPendienteSync} ($pendientes)"
+                            else t.msgSyncCompleted(enviadas)
+                        } else it.mensaje,
                         esError = if (mostrarMensaje) false else it.esError
                     )
                 }
-                if (pendientes > 0 && _uiState.value.conectado) sincronizarPendientes()
+                if (enviadas > 0 && pendientes > 0 && _uiState.value.conectado) sincronizarPendientes()
             } catch (cancelacion: CancellationException) {
                 throw cancelacion
             } catch (problema: Exception) {
@@ -646,6 +703,13 @@ fun registrarCheckIn(
 
     private companion object {
         val HORA: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM HH:mm")
+
+        fun emailBackendPara(cuenta: String): String? = when (cuenta.trim()) {
+            "guia.demo" -> "guia@lince.local"
+            "conductor.demo" -> "transportista@lince.local"
+            "coordinador.demo" -> "coordinacion@lince.local"
+            else -> null // conductor2.demo/pasajero.demo no tienen identidad remota confirmada
+        }
     }
 
 }

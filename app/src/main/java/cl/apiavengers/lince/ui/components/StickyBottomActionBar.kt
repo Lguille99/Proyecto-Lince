@@ -39,7 +39,7 @@ fun StickyBottomActionBar(
         color = MaterialTheme.colorScheme.outline
       ) {}
       Column(
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
       ) {
         alerta?.let { (mensaje, esError) ->
           Row(
@@ -85,7 +85,7 @@ private @Composable fun botonPrimario(
     shape = FormaBotonBajo,
     modifier = modifier.height(50.dp)
   ) {
-    Text(text = texto.uppercase(), style = EstiloBotonPrimario)
+    Text(text = texto, style = EstiloBotonPrimario)
   }
 }
 
@@ -94,12 +94,16 @@ private @Composable fun botonSecundario(
   accion: () -> Unit,
   modifier: Modifier
 ) {
-  Button(
+  androidx.compose.material3.OutlinedButton(
     onClick = accion,
-    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.surface),
+    colors = ButtonDefaults.outlinedButtonColors(
+      containerColor = MaterialTheme.colorScheme.surface,
+      contentColor = MaterialTheme.colorScheme.primary
+    ),
+    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     shape = FormaBotonBajo,
     modifier = modifier.height(50.dp)
   ) {
-    Text(text = texto.uppercase(), style = EstiloBotonSecundario.copy(color = MaterialTheme.colorScheme.onSurface))
+    Text(text = texto, style = EstiloBotonSecundario)
   }
 }

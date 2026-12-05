@@ -62,7 +62,7 @@ fun LinceInputField(
             focusedBorderColor = if (error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
             unfocusedBorderColor = MaterialTheme.colorScheme.outline
         ),
-        shape = RoundedCornerShape(12.dp)
+        shape = RoundedCornerShape(14.dp)
     )
     if (error && mensajeError != null) {
         Text(

@@ -23,6 +23,8 @@ import cl.apiavengers.lince.modelo.EstadoServicio
 import cl.apiavengers.lince.modelo.Idioma
 import cl.apiavengers.lince.modelo.Modalidad
 import cl.apiavengers.lince.ui.idioma.textos
+import cl.apiavengers.lince.ui.theme.CanvasOscuro
+import cl.apiavengers.lince.ui.theme.FormaBotonBajo
 
 @Composable
 fun BotonPrincipal(
@@ -36,12 +38,12 @@ fun BotonPrincipal(
     Button(
         onClick = onClick,
         enabled = enabled && !cargando,
-        shape = RoundedCornerShape(12.dp),
+        shape = FormaBotonBajo,
         colors = ButtonDefaults.buttonColors(
             containerColor = MaterialTheme.colorScheme.primary,
             contentColor = MaterialTheme.colorScheme.onPrimary
         ),
-        modifier = modifier.fillMaxWidth().height(48.dp)
+        modifier = modifier.fillMaxWidth().height(50.dp)
     ) {
         if (cargando) {
             CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
@@ -66,13 +68,13 @@ fun BotonSecundario(
     OutlinedButton(
         onClick = onClick,
         enabled = enabled && !cargando,
-        shape = RoundedCornerShape(12.dp),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        shape = FormaBotonBajo,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         colors = ButtonDefaults.outlinedButtonColors(
             containerColor = MaterialTheme.colorScheme.surface,
             contentColor = MaterialTheme.colorScheme.primary
         ),
-        modifier = modifier.fillMaxWidth().height(48.dp)
+        modifier = modifier.fillMaxWidth().height(50.dp)
     ) {
         if (cargando) {
             CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.primary)
@@ -96,12 +98,12 @@ fun BotonPeligro(
     Button(
         onClick = onClick,
         enabled = enabled,
-        shape = RoundedCornerShape(12.dp),
+        shape = FormaBotonBajo,
         colors = ButtonDefaults.buttonColors(
             containerColor = MaterialTheme.colorScheme.errorContainer,
             contentColor = MaterialTheme.colorScheme.onErrorContainer
         ),
-        modifier = modifier.fillMaxWidth().height(48.dp)
+        modifier = modifier.fillMaxWidth().height(50.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
             icono?.let { Icon(it, null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)) }
@@ -115,13 +117,14 @@ fun ChipSuave(
     texto: String,
     contenedor: Color? = null,
     contenido: Color? = null,
-    icono: ImageVector? = null
+    icono: ImageVector? = null,
+    borde: Color? = null
 ) {
     Surface(
         shape = RoundedCornerShape(50),
         color = contenedor ?: MaterialTheme.colorScheme.surfaceVariant,
         contentColor = contenido ?: MaterialTheme.colorScheme.onSurface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+        border = BorderStroke(1.dp, borde ?: MaterialTheme.colorScheme.outlineVariant)
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
@@ -129,19 +132,32 @@ fun ChipSuave(
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             if (icono != null) Icon(icono, null, modifier = Modifier.size(12.dp))
-            Text(texto, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+            Text(texto, fontSize = 12.sp, fontWeight = FontWeight.Medium)
         }
     }
 }
 
 @Composable
 fun ChipEstadoServicio(estado: EstadoServicio) {
-    ChipSuave(textos().estado(estado))
+    val oscuro = MaterialTheme.colorScheme.background == CanvasOscuro
+    val (fondo, texto) = when (estado) {
+        EstadoServicio.PENDIENTE -> if (oscuro) Color(0xFF45371A) to Color(0xFFFFE4A3) else Color(0xFFFFF4D6) to Color(0xFF7A5100)
+        EstadoServicio.CONFIRMADA -> if (oscuro) Color(0xFF183D2A) to Color(0xFFA7E3BF) else Color(0xFFE7F5EC) to Color(0xFF1F6A43)
+        EstadoServicio.COMPLETADA -> if (oscuro) Color(0xFF1B3155) to Color(0xFFAFC8FF) else Color(0xFFE8F0FE) to Color(0xFF2457A6)
+        EstadoServicio.RECHAZADA -> if (oscuro) Color(0xFF4B2523) to Color(0xFFFFB4AB) else Color(0xFFFCE8E6) to Color(0xFFA4312A)
+    }
+    ChipSuave(textos().estado(estado), contenedor = fondo, contenido = texto, borde = fondo)
 }
 
 @Composable
 fun ChipDisponibilidad(disponibilidad: Disponibilidad) {
-    ChipSuave(textos().disponibilidad(disponibilidad))
+    val oscuro = MaterialTheme.colorScheme.background == CanvasOscuro
+    val (fondo, texto) = when (disponibilidad) {
+        Disponibilidad.DISPONIBLE -> if (oscuro) Color(0xFF183D2A) to Color(0xFFA7E3BF) else Color(0xFFE7F5EC) to Color(0xFF1F6A43)
+        Disponibilidad.EN_SERVICIO -> if (oscuro) Color(0xFF1B3155) to Color(0xFFAFC8FF) else Color(0xFFE8F0FE) to Color(0xFF2457A6)
+        Disponibilidad.NO_DISPONIBLE -> if (oscuro) Color(0xFF3B4654) to Color(0xFFD4DDE8) else Color(0xFFF1F4F8) to Color(0xFF475569)
+    }
+    ChipSuave(textos().disponibilidad(disponibilidad), contenedor = fondo, contenido = texto, borde = fondo)
 }
 
 @Composable

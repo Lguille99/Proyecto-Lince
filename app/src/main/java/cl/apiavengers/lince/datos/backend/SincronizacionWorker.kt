@@ -12,6 +12,8 @@ import androidx.work.WorkerParameters
 import cl.apiavengers.lince.datos.local.ColaSincronizacion
 import cl.apiavengers.lince.datos.local.EstadoOperacion
 import cl.apiavengers.lince.datos.local.LinceDatabase
+import cl.apiavengers.lince.datos.preferencias.Preferencias
+import kotlinx.coroutines.flow.firstOrNull
 import java.util.concurrent.TimeUnit
 
 class SincronizacionWorker(
@@ -21,10 +23,15 @@ class SincronizacionWorker(
     override suspend fun doWork(): Result {
         val dao = LinceDatabase.obtener(applicationContext).operacionPendienteDao()
         val cola = ColaSincronizacion(dao)
-        val sincronizador = SincronizadorBackend()
+        val preferencias = Preferencias.obtener(applicationContext)
+        val token = preferencias.token.firstOrNull()
+        val usuarioId = preferencias.usuarioId.firstOrNull()
+        if (token.isNullOrBlank() || usuarioId.isNullOrBlank()) return Result.success()
+        val sincronizador = SincronizadorBackend("Bearer $token")
         return try {
-            cola.sincronizar(sincronizador)
-            Result.success()
+            cola.sincronizar(sincronizador, usuarioId)
+            val pendientes = cola.contarPara(usuarioId)
+            if (pendientes > 0) Result.retry() else Result.success()
         } catch (_: Exception) {
             Result.retry()
         }

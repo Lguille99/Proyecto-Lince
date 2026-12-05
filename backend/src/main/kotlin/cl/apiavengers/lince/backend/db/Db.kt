@@ -36,6 +36,9 @@ object Db {
             }
         }
 
+        // En una base nueva, hitos todavía no existe; el DDL la creará después.
+        if (columnasExistentes.isEmpty()) return
+
         // Columnas nuevas que pueden faltar
         val necesarias = mutableListOf(
             "evento_cliente_id",

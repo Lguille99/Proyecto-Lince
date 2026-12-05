@@ -15,7 +15,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         PerfilEntity::class,
         OperacionPendienteEntity::class
     ],
-    version = 6,
+    version = 7,
     exportSchema = true
 )
 abstract class LinceDatabase : RoomDatabase() {
@@ -105,6 +105,13 @@ abstract class LinceDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRACION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE operaciones_pendientes ADD COLUMN usuarioId TEXT")
+                db.execSQL("ALTER TABLE operaciones_pendientes ADD COLUMN ultimoIntentoEn TEXT")
+            }
+        }
+
         @Volatile private var instancia: LinceDatabase? = null
 
         fun obtener(context: Context): LinceDatabase = instancia ?: synchronized(this) {
@@ -112,7 +119,7 @@ abstract class LinceDatabase : RoomDatabase() {
                 context.applicationContext,
                 LinceDatabase::class.java,
                 "lince.db"
-            ).addMigrations(MIGRACION_1_2, MIGRACION_2_3, MIGRACION_3_4, MIGRACION_4_5, MIGRACION_5_6)
+            ).addMigrations(MIGRACION_1_2, MIGRACION_2_3, MIGRACION_3_4, MIGRACION_4_5, MIGRACION_5_6, MIGRACION_6_7)
                 .build().also { instancia = it }
         }
     }

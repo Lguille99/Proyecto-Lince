@@ -18,6 +18,8 @@ class PreferenciasDataStore(context: Context) {
     val modoTema: Flow<String?> = datos.data.map { it[CLAVE_MODO_TEMA] }
     val idioma: Flow<String?> = datos.data.map { it[CLAVE_IDIOMA] }
     val ultimaSincronizacion: Flow<String?> = datos.data.map { it[CLAVE_ULTIMA_SINCRONIZACION] }
+    val token: Flow<String?> = datos.data.map { it[CLAVE_TOKEN] }
+    val usuarioId: Flow<String?> = datos.data.map { it[CLAVE_USUARIO_ID] }
 
     suspend fun fijarModoTema(valor: String) {
         datos.edit { it[CLAVE_MODO_TEMA] = valor }
@@ -29,6 +31,25 @@ class PreferenciasDataStore(context: Context) {
 
     suspend fun fijarUltimaSincronizacion(valor: String) {
         datos.edit { it[CLAVE_ULTIMA_SINCRONIZACION] = valor }
+    }
+
+    suspend fun fijarToken(valor: String?) {
+        datos.edit {
+            if (valor == null) it.remove(CLAVE_TOKEN) else it[CLAVE_TOKEN] = valor
+        }
+    }
+
+    suspend fun fijarUsuarioId(valor: String?) {
+        datos.edit {
+            if (valor == null) it.remove(CLAVE_USUARIO_ID) else it[CLAVE_USUARIO_ID] = valor
+        }
+    }
+
+    suspend fun limpiarSesion() {
+        datos.edit {
+            it.remove(CLAVE_TOKEN)
+            it.remove(CLAVE_USUARIO_ID)
+        }
     }
 
     suspend fun tutorialVisto(clave: String): Boolean =
@@ -63,6 +84,8 @@ class PreferenciasDataStore(context: Context) {
         val CLAVE_MODO_TEMA = stringPreferencesKey("modo_tema")
         val CLAVE_IDIOMA = stringPreferencesKey("idioma")
         val CLAVE_ULTIMA_SINCRONIZACION = stringPreferencesKey("ultima_sincronizacion")
+        val CLAVE_TOKEN = stringPreferencesKey("token_sesion")
+        val CLAVE_USUARIO_ID = stringPreferencesKey("usuario_id_sesion")
         val CLAVE_LLEGADAS_REVISION = stringSetPreferencesKey("llegadas_revision")
     }
 }

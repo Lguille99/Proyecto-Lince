@@ -31,11 +31,22 @@ interface BackendApi {
         @Body request: CheckOutRequestBackend
     ): Response<HitoBackend>
 
+    @GET("api/v1/disponibilidad")
+    suspend fun listarDisponibilidad(
+        @Header("Authorization") bearer: String
+    ): Response<List<DisponibilidadBackend>>
+
     @POST("api/v1/disponibilidad")
     suspend fun bloquearDisponibilidad(
         @Header("Authorization") bearer: String,
         @Body request: DisponibilidadRequestBackend
     ): Response<DisponibilidadBackend>
+
+    @retrofit2.http.DELETE("api/v1/disponibilidad/{id}")
+    suspend fun eliminarDisponibilidad(
+        @Header("Authorization") bearer: String,
+        @Path("id") id: String
+    ): Response<Unit>
 
     @POST("api/v1/incidencias")
     suspend fun crearIncidencia(
