@@ -8,7 +8,7 @@ Aplicación móvil académica para consultar, responder y ejecutar asignaciones 
 
 ## Estado del proyecto
 
-MVP Android implementado con persistencia local y datos académicos de la API Southbound. Permite iniciar sesión con validación de rol, consultar servicios, confirmar o rechazar asignaciones, registrar check-in/check-out, calificar servicios, gestionar disponibilidad y editar el perfil. Al iniciar sesión, la app carga los servicios, guías y transportistas de Southbound y reemplaza el catálogo demo de las mismas pantallas; si la API no responde, conserva los datos locales y avisa al usuario. La interfaz observa un `StateFlow` único y muestra el estado de la conexión; la agenda permite elegir una fecha con `DatePickerDialog`. Las preferencias (tema, idioma y última sincronización) se guardan con DataStore y las operaciones realizadas sin red quedan en una cola persistente que se sincroniza automáticamente al recuperar la conectividad. La base Room guarda estado, perfiles, disponibilidad y operaciones pendientes, e importa una sola vez los datos locales anteriores en JSON. El dominio y la app cuentan con pruebas unitarias, Room, de conectividad, de cola de sincronización, del cliente Southbound y del mapeo API → dominio.
+MVP Android implementado con persistencia local y datos académicos de la API Southbound. Permite iniciar sesión con validación de rol, consultar servicios, confirmar o rechazar asignaciones, registrar check-in/check-out, calificar servicios, gestionar disponibilidad y editar el perfil. La operación cubre cinco estados (pendiente, confirmada, modificada, completada y finalizada), muestra pasajeros ficticios con sus idiomas en servicios de aeropuerto, permite actualizar el vuelo cuando cambia la hora o se retrasa, registra bitácoras de servicio con evidencia y prepara correos de aviso al coordinador. Al iniciar sesión, la app carga los servicios, guías y transportistas de Southbound y reemplaza el catálogo demo de las mismas pantallas; si la API no responde, conserva los datos locales y avisa al usuario. La interfaz observa un `StateFlow` único y muestra el estado de la conexión; la agenda permite elegir una fecha con `DatePickerDialog`. Las preferencias (tema, idioma y última sincronización) se guardan con DataStore y las operaciones realizadas sin red quedan en una cola persistente que se sincroniza automáticamente al recuperar la conectividad. La base Room guarda estado, perfiles, disponibilidad, bitácoras y operaciones pendientes, e importa una sola vez los datos locales anteriores en JSON. El dominio y la app cuentan con pruebas unitarias, Room, de conectividad, de cola de sincronización, del cliente Southbound y del mapeo API → dominio.
 
 
 Las imágenes de `docs/diseno/interfaces` son la referencia de diseño utilizada para construir las pantallas.
@@ -88,21 +88,24 @@ Todas usan la clave `Lince123`.
 | `guia.demo` | `GUI-002` | Guía |
 | `coordinador.demo` | `COO-003` | Coordinador |
 
-Basta con el usuario para ingresar; la validación es local. Los datos de ejemplo incluyen servicios activos (pendientes y confirmados) e historial (completados y rechazados), con servicios programados para el día actual.
+Basta con el usuario para ingresar; la validación es local. Los datos de ejemplo incluyen servicios activos (pendientes, confirmados y modificados) e historial (completados, finalizados y rechazados), con servicios programados para el día actual. Las cuentas con rol pasajero se rechazan en el acceso porque la app es de uso operativo. Todos los nombres, correos (`@example.com`) y pasajeros son ficticios: no se usan RUT, Gmail ni datos personales reales.
 
 ## Reglas implementadas
 
 - El acceso valida cuenta, clave y rol.
 - Confirmar o rechazar una asignación pendiente registra autor y fecha. El rechazo exige un motivo de entre 1 y 300 caracteres.
 - El check-in se habilita 15 minutos antes de la hora programada, solo para el titular, y requiere una ubicación escrita manualmente.
-- El check-out finaliza el servicio: pasa de confirmada a completada y queda en el historial.
-- El coordinador puede calificar un servicio completado de 1 a 5; el promedio se muestra en la ficha de la persona.
+- El check-in y el check-out se habilitan para servicios confirmados o modificados; el check-out pasa el servicio a finalizada y lo deja en el historial.
+- El coordinador puede calificar un servicio completado o finalizado de 1 a 5; el promedio se muestra en la ficha de la persona.
+- Solo los servicios de aeropuerto permiten actualizar el vuelo: código alfanumérico de 2 a 12 caracteres y hora en formato `HH:mm`. La actualización deja el servicio en estado modificada y conserva la hora original junto con el motivo del retraso.
+- Conductor y guía registran bitácoras por servicio con categoría, descripción de 5 a 600 caracteres y evidencia opcional de hasta 300 caracteres.
+- Desde la bitácora se puede preparar un correo de aviso al coordinador; el destinatario demo es `operaciones.demo@example.com` y el envío usa la app de correo del dispositivo.
 - La reasignación solo admite personas del mismo rol y con el idioma requerido por el servicio.
 - La disponibilidad se bloquea con al menos 7 días de anticipación y no permite bloquear un día con un servicio asignado.
 - La agenda acepta fechas desde el día actual mediante `DatePickerDialog`; el calendario mensual sigue disponible.
 - El perfil permite editar nombre, correo, teléfono, zona e idiomas; el ID y el rol son de solo lectura. Los errores de nombre, correo, teléfono, zona e idiomas se muestran en el formulario.
 - La app distingue una red validada de una red sin Internet, muestra un aviso cuando se pierde la conexión y permite seguir consultando los datos guardados en Room.
-- El acumulado considera los servicios confirmados y completados del usuario.
+- El acumulado considera los servicios confirmados, modificados, completados y finalizados del usuario.
 - Cada operación (confirmar, rechazar, check-in, check-out, ubicación, calificación, reasignación, perfil y disponibilidad) se registra en una cola persistente. Al recuperar la conectividad la cola se envía automáticamente y se actualiza la hora de la última sincronización.
 
 ## Persistencia local
@@ -113,8 +116,9 @@ La app funciona sin conexión y no depende de un servicio externo de base de dat
 
 Room es la fuente de verdad del estado de la aplicación. La base `lince.db` guarda:
 
-- `estado_servicios` y `perfiles`: cambios de asignaciones y datos editables del perfil.
+- `estado_servicios` y `perfiles`: cambios de asignaciones, pasajeros ficticios y datos editables del perfil.
 - `disponibilidad` y `agendas_importadas`: días bloqueados por cuenta.
+- `registros_operativos`: bitácoras de servicio, actualizaciones de vuelo y avisos de correo.
 - `operaciones_pendientes`: cola de cambios realizados sin conexión, con tipo, detalle, fecha, estado e intentos.
 
 Al iniciar sesión, la app consulta directamente Room, por lo que servicios, historial, equipo y resumen están disponibles aunque no haya Internet. La importación del JSON anterior se ejecuta una sola vez y luego se descarta.
@@ -217,10 +221,10 @@ Los errores de formulario se muestran en la misma pantalla. Cada respuesta conse
 | Inicio de sesión | [01-login.png](docs/diseno/interfaces/01-login.png) | Campos de acceso, validación de rol, cuentas de prueba |
 | Inicio | [02-inicio.png](docs/diseno/interfaces/02-inicio.png) | Jornada, próximo servicio, servicios de hoy, accesos |
 | Servicios | [03-servicios.png](docs/diseno/interfaces/03-servicios.png) | Búsqueda, filtros por estado, tarjetas con chips |
-| Detalle | [04-detalle.png](docs/diseno/interfaces/04-detalle.png) | Información, itinerario, reserva, equipo y trazabilidad |
+| Detalle | [04-detalle.png](docs/diseno/interfaces/04-detalle.png) | Información, itinerario, reserva, pasajeros ficticios, datos del vuelo, equipo y trazabilidad |
 | Disponibilidad | [05-disponibilidad.png](docs/diseno/interfaces/05-disponibilidad.png) | Calendario mensual, `DatePickerDialog`, selección de día, Switch y guardado |
 | Perfil | [06-perfil.png](docs/diseno/interfaces/06-perfil.png) | ID de solo lectura, datos editables, idiomas, acumulado |
-| Ejecución | [07-ejecucion.png](docs/diseno/interfaces/07-ejecucion.png) | Hitos, check-in con ubicación, check-out |
+| Ejecución | [07-ejecucion.png](docs/diseno/interfaces/07-ejecucion.png) | Hitos, check-in con ubicación, check-out, actualización de vuelo, bitácora y correo de aviso |
 | Historial | [08-historial.png](docs/diseno/interfaces/08-historial.png) | Filtros, acumulado, trazabilidad y tarifas |
 | Resumen de coordinación | [09-resumen-coordinacion.png](docs/diseno/interfaces/09-resumen-coordinacion.png) | Pendientes, confirmadas, rechazadas, recursos y sincronización |
 | Equipo | — | Búsqueda por nombre o rol, disponibilidad, idiomas y calificación |
@@ -263,9 +267,11 @@ Android:
 
 ```bash
 ./gradlew :dominio:test
+./gradlew :backend:test
 ./gradlew :app:testDebugUnitTest
 ./gradlew :app:lintDebug
 ./gradlew :app:assembleDebug
+./gradlew :app:assembleRelease
 ```
 
 Backend (requiere `JWT_SECRET`):
@@ -285,14 +291,33 @@ En Windows:
 
 ```bat
 gradlew.bat :dominio:test
+gradlew.bat :backend:test
 gradlew.bat :app:testDebugUnitTest
 gradlew.bat :app:lintDebug
 gradlew.bat :app:assembleDebug
+gradlew.bat :app:assembleRelease
 set JWT_SECRET=secreto && gradlew.bat :backend:build
 gradlew.bat :app:koverHtmlReport
 ```
 
 Requiere JDK 17 y Android SDK configurados.
+
+### APK firmada de entrega
+
+La compilación release usa la configuración de firma de `app/build.gradle.kts`, que lee `keystore.properties` (archivo ignorado por Git). El keystore, sus contraseñas y `local.properties` nunca se versionan. El APK resultante se genera en:
+
+```text
+app/build/outputs/apk/release/app-release.apk
+```
+
+Para verificar la firma y la integridad del entregable sin exponer secretos:
+
+```bash
+apksigner verify --print-certs app/build/outputs/apk/release/app-release.apk
+sha256sum app/build/outputs/apk/release/app-release.apk
+```
+
+En Windows, reemplazar el último comando por `certutil -hashfile app\build\outputs\apk\release\app-release.apk SHA256`.
 
 Variables de entorno del backend (`JWT_SECRET` obligatoria; el resto opcionales):
 
