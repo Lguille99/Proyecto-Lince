@@ -110,6 +110,8 @@ fun InicioUserScreen(
                 }
             }
 
+            BannerRol(usuario)
+
             if (deHoy.isNotEmpty()) {
                 Text(t.homeTodayServices, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 deHoy.forEach { servicio ->

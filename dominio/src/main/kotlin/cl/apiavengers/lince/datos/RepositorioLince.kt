@@ -23,6 +23,9 @@ class RepositorioLince(
         require(usuario != null && clave == DatosPrueba.CLAVE_DEMO) {
             "Usuario o contraseña incorrectos."
         }
+        require(usuario.rol != Rol.PASAJERO) {
+            "El acceso de pasajeros no está disponible en esta aplicación operativa."
+        }
         usuarioActual = usuario
         return usuario
     }
@@ -149,6 +152,48 @@ class RepositorioLince(
         )
     }
 
+    fun actualizarVuelo(
+        servicioId: String,
+        codigoVuelo: String,
+        horaVueloOriginal: String,
+        horaVueloActualizada: String,
+        vueloRetrasado: Boolean,
+        motivoRetrasoVuelo: String = ""
+    ) {
+        val usuario = exigirSesion()
+        val servicio = servicioInterno(servicioId)
+        require(usuario.rol == Rol.COORDINADOR || servicio.esTitular(usuario.id)) {
+            "Solo el titular o coordinación actualizan el vuelo."
+        }
+        require(servicio.esServicioAeropuerto) { "El servicio no está asociado a un vuelo." }
+        val codigo = codigoVuelo.trim().uppercase()
+        val original = horaVueloOriginal.trim()
+        val actualizada = horaVueloActualizada.trim()
+        val motivo = motivoRetrasoVuelo.trim()
+        require(codigo.length in 2..12 && codigo.all { it.isLetterOrDigit() || it == '-' }) {
+            "Indica un código de vuelo válido."
+        }
+        require(HORA_VUELO.matches(original) && HORA_VUELO.matches(actualizada)) {
+            "Las horas de vuelo deben tener formato HH:mm."
+        }
+        if (vueloRetrasado) {
+            require(motivo.length in 3..200) { "Indica el motivo del retraso (3 a 200 caracteres)." }
+        }
+        val nuevoEstado = if (
+            servicio.estado == EstadoServicio.PENDIENTE || servicio.estado == EstadoServicio.CONFIRMADA
+        ) EstadoServicio.MODIFICADA else servicio.estado
+        persistir(
+            servicio.copy(
+                estado = nuevoEstado,
+                codigoVuelo = codigo,
+                horaVueloOriginal = original,
+                horaVueloActualizada = actualizada,
+                vueloRetrasado = vueloRetrasado,
+                motivoRetrasoVuelo = if (vueloRetrasado) motivo else ""
+            )
+        )
+    }
+
     fun registrarCheckIn(
         servicioId: String,
         ubicacion: String,
@@ -159,7 +204,9 @@ class RepositorioLince(
         require(usuario.rol != Rol.COORDINADOR) { "Solo el personal asignado registra la ejecución." }
         val servicio = servicioInterno(servicioId)
         require(servicio.esTitular(usuario.id)) { "Solo el titular registra la ejecución." }
-        require(servicio.estado == EstadoServicio.CONFIRMADA) { "El servicio debe estar confirmado." }
+        require(servicio.estado == EstadoServicio.CONFIRMADA || servicio.estado == EstadoServicio.MODIFICADA) {
+            "El servicio debe estar confirmado."
+        }
         require(servicio.inicioEn == null) { "El servicio ya tiene un check-in registrado." }
         val lugar = ubicacion.trim()
         require(lugar.isNotEmpty()) { "Indica la ubicación donde comienza el servicio." }
@@ -221,7 +268,9 @@ class RepositorioLince(
         require(usuario.rol != Rol.COORDINADOR) { "Solo el personal asignado registra la ejecución." }
         val servicio = servicioInterno(servicioId)
         require(servicio.esTitular(usuario.id)) { "Solo el titular registra la ejecución." }
-        require(servicio.estado == EstadoServicio.CONFIRMADA) { "El servicio debe estar confirmado." }
+        require(servicio.estado == EstadoServicio.CONFIRMADA || servicio.estado == EstadoServicio.MODIFICADA) {
+            "El servicio debe estar confirmado."
+        }
         require(servicio.inicioEn != null) { "Primero debes registrar el inicio." }
         require(servicio.terminoEn == null) { "El servicio ya tiene un check-out registrado." }
         val ahora = LocalDateTime.now(reloj).withNano(0)
@@ -231,7 +280,7 @@ class RepositorioLince(
         val lugarTermino = ubicacionTermino.trim().ifBlank { servicio.destino }
         persistir(
             servicio.copy(
-                estado = EstadoServicio.COMPLETADA,
+                estado = EstadoServicio.FINALIZADA,
                 terminoEn = ahora.toString(),
                 ubicacionTermino = lugarTermino,
                 latitudTermino = posicion?.latitud,
@@ -252,7 +301,9 @@ class RepositorioLince(
         require(posicion.valida) { "La ubicación GPS recibida no es válida." }
         val servicio = servicioInterno(servicioId)
         require(servicio.esTitular(usuario.id)) { "Solo el titular reporta su ubicación." }
-        require(servicio.estado == EstadoServicio.CONFIRMADA) { "El servicio debe estar confirmado." }
+        require(servicio.estado == EstadoServicio.CONFIRMADA || servicio.estado == EstadoServicio.MODIFICADA) {
+            "El servicio debe estar confirmado."
+        }
         require(servicio.inicioEn != null && servicio.terminoEn == null) {
             "Solo se reporta la ubicación durante un servicio activo."
         }
@@ -271,7 +322,9 @@ class RepositorioLince(
         val usuario = exigirSesion()
         require(usuario.rol == Rol.COORDINADOR) { "Solo coordinación califica los servicios." }
         val servicio = servicioInterno(servicioId)
-        require(servicio.estado == EstadoServicio.COMPLETADA) { "Solo se califican servicios completados." }
+        require(servicio.estado == EstadoServicio.COMPLETADA || servicio.estado == EstadoServicio.FINALIZADA) {
+            "Solo se califican servicios completados."
+        }
         require(puntaje in 1..5) { "La calificación debe estar entre 1 y 5." }
         persistir(
             servicio.copy(
@@ -378,7 +431,10 @@ class RepositorioLince(
     fun totalGanado(usuarioId: String): Int = todos()
         .filter {
             it.esDe(usuarioId) &&
-                (it.estado == EstadoServicio.CONFIRMADA || it.estado == EstadoServicio.COMPLETADA)
+                (it.estado == EstadoServicio.CONFIRMADA ||
+                    it.estado == EstadoServicio.COMPLETADA ||
+                    it.estado == EstadoServicio.MODIFICADA ||
+                    it.estado == EstadoServicio.FINALIZADA)
         }
         .sumOf { it.tarifa }
 
@@ -392,11 +448,15 @@ class RepositorioLince(
         .filter { it.fecha == hoy.toString() && it.esDe(usuarioId) }
 
     private fun activos(): List<Servicio> = todos().filter {
-        it.estado == EstadoServicio.PENDIENTE || it.estado == EstadoServicio.CONFIRMADA
+        it.estado == EstadoServicio.PENDIENTE ||
+            it.estado == EstadoServicio.CONFIRMADA ||
+            it.estado == EstadoServicio.MODIFICADA
     }
 
     private fun historial(): List<Servicio> = todos().filter {
-        it.estado == EstadoServicio.COMPLETADA || it.estado == EstadoServicio.RECHAZADA
+        it.estado == EstadoServicio.COMPLETADA ||
+            it.estado == EstadoServicio.RECHAZADA ||
+            it.estado == EstadoServicio.FINALIZADA
     }
 
     private fun todos(): List<Servicio> = baseServicios.map(::aplicarCambios)
@@ -431,7 +491,13 @@ class RepositorioLince(
             calificadoPor = cambio.calificadoPor,
             calificadoEn = cambio.calificadoEn,
             reasignadoPor = cambio.reasignadoPor,
-            reasignadoEn = cambio.reasignadoEn
+            reasignadoEn = cambio.reasignadoEn,
+            pasajerosDetalle = cambio.pasajerosDetalle.ifEmpty { servicio.pasajerosDetalle },
+            codigoVuelo = cambio.codigoVuelo.ifBlank { servicio.codigoVuelo },
+            horaVueloOriginal = cambio.horaVueloOriginal.ifBlank { servicio.horaVueloOriginal },
+            horaVueloActualizada = cambio.horaVueloActualizada.ifBlank { servicio.horaVueloActualizada },
+            vueloRetrasado = cambio.vueloRetrasado || servicio.vueloRetrasado,
+            motivoRetrasoVuelo = cambio.motivoRetrasoVuelo.ifBlank { servicio.motivoRetrasoVuelo }
         )
     }
 
@@ -478,7 +544,13 @@ class RepositorioLince(
             calificadoPor = servicio.calificadoPor,
             calificadoEn = servicio.calificadoEn,
             reasignadoPor = servicio.reasignadoPor,
-            reasignadoEn = servicio.reasignadoEn
+            reasignadoEn = servicio.reasignadoEn,
+            pasajerosDetalle = servicio.pasajerosDetalle,
+            codigoVuelo = servicio.codigoVuelo,
+            horaVueloOriginal = servicio.horaVueloOriginal,
+            horaVueloActualizada = servicio.horaVueloActualizada,
+            vueloRetrasado = servicio.vueloRetrasado,
+            motivoRetrasoVuelo = servicio.motivoRetrasoVuelo
         )
         guardado = guardado.copy(servicios = guardado.servicios + (servicio.id to cambio))
         almacen.guardar(guardado)
@@ -493,5 +565,9 @@ class RepositorioLince(
         texto?.let { LocalDateTime.parse(it) }
     } catch (_: DateTimeParseException) {
         null
+    }
+
+    private companion object {
+        val HORA_VUELO = Regex("^([01]\\d|2[0-3]):[0-5]\\d$")
     }
 }

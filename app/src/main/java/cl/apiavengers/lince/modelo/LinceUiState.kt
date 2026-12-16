@@ -26,5 +26,6 @@ data class LinceUiState(
     val pendientesSincronizar: Int = 0,
     val sincronizando: Boolean = false,
     val checkInsConRevision: Int = 0,
-    val llegadasEnRevision: List<LlegadaEnRevisionUi> = emptyList()
+    val llegadasEnRevision: List<LlegadaEnRevisionUi> = emptyList(),
+    val registros: List<RegistroOperativo> = emptyList()
 )

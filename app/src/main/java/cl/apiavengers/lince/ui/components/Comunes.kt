@@ -145,6 +145,8 @@ fun ChipEstadoServicio(estado: EstadoServicio) {
         EstadoServicio.CONFIRMADA -> if (oscuro) Color(0xFF183D2A) to Color(0xFFA7E3BF) else Color(0xFFE7F5EC) to Color(0xFF1F6A43)
         EstadoServicio.COMPLETADA -> if (oscuro) Color(0xFF1B3155) to Color(0xFFAFC8FF) else Color(0xFFE8F0FE) to Color(0xFF2457A6)
         EstadoServicio.RECHAZADA -> if (oscuro) Color(0xFF4B2523) to Color(0xFFFFB4AB) else Color(0xFFFCE8E6) to Color(0xFFA4312A)
+        EstadoServicio.MODIFICADA -> if (oscuro) Color(0xFF3A2E55) to Color(0xFFD5C4FF) else Color(0xFFF0EAFE) to Color(0xFF5B3FA6)
+        EstadoServicio.FINALIZADA -> if (oscuro) Color(0xFF173F3A) to Color(0xFFA9E8DD) else Color(0xFFE4F6F2) to Color(0xFF1E6B5E)
     }
     ChipSuave(textos().estado(estado), contenedor = fondo, contenido = texto, borde = fondo)
 }

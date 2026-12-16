@@ -3,6 +3,9 @@
 package cl.apiavengers.lince.ui.screens
 
 import android.Manifest
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
@@ -29,7 +32,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cl.apiavengers.lince.datos.UbicacionGps
+import cl.apiavengers.lince.modelo.CategoriaBitacora
+import cl.apiavengers.lince.modelo.DatosCorreo
 import cl.apiavengers.lince.modelo.EstadoServicio
+import cl.apiavengers.lince.modelo.TipoRegistro
 import cl.apiavengers.lince.modelo.Ubicacion
 import cl.apiavengers.lince.modelo.evaluarLlegada
 import cl.apiavengers.lince.ui.components.*
@@ -80,6 +86,15 @@ fun EjecucionScreen(
     var ubicacionActual by remember { mutableStateOf<Ubicacion?>(null) }
     var cargandoUbicacion by remember { mutableStateOf(false) }
     var errorUbicacion by remember { mutableStateOf<String?>(null) }
+    var categoriaBitacora by remember { mutableStateOf(CategoriaBitacora.REPORTE_VIAJE) }
+    var descripcionBitacora by remember { mutableStateOf("") }
+    var evidenciaBitacora by remember { mutableStateOf("") }
+    var errorBitacora by remember { mutableStateOf<String?>(null) }
+    var horaVuelo by remember(servicio?.id) { mutableStateOf(servicio?.horaVueloActualizada.orEmpty()) }
+    var motivoVuelo by remember(servicio?.id) { mutableStateOf(servicio?.motivoRetrasoVuelo.orEmpty()) }
+    var vueloRetrasadoInput by remember(servicio?.id) { mutableStateOf(servicio?.vueloRetrasado == true) }
+    var correoDialogo by remember { mutableStateOf(false) }
+    var datosCorreo by remember { mutableStateOf<DatosCorreo?>(null) }
 
     val obtenerUbicacion: suspend () -> Unit = {
         cargandoUbicacion = true
@@ -121,7 +136,7 @@ fun EjecucionScreen(
     LaunchedEffect(servicio?.id) {
         val actual = servicio
         if (actual != null &&
-            actual.estado == EstadoServicio.CONFIRMADA &&
+            (actual.estado == EstadoServicio.CONFIRMADA || actual.estado == EstadoServicio.MODIFICADA) &&
             actual.terminoEn == null &&
             gps.tienePermiso()
         ) {
@@ -185,7 +200,7 @@ fun EjecucionScreen(
         val evaluacion = remember(servicio, ubicacionActual, ahora) {
             ubicacionActual?.let { evaluarLlegada(servicio, it, ahora) }
         }
-        val puedeIniciar = servicio.estado == EstadoServicio.CONFIRMADA &&
+        val puedeIniciar = (servicio.estado == EstadoServicio.CONFIRMADA || servicio.estado == EstadoServicio.MODIFICADA) &&
             servicio.inicioEn == null &&
             !ahora.isBefore(inicioPermitido) &&
             evaluacion?.tardanza != true &&
@@ -213,6 +228,7 @@ fun EjecucionScreen(
                 Text("Paso 3: " + t.guideStep(3, 3), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                 Text("Marcar cuando termina el servicio", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface)
             }
+            BannerRol(estado.usuario)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -314,6 +330,138 @@ fun EjecucionScreen(
                 }
             }
 
+            if (servicio.esServicioAeropuerto) {
+                LinceCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(t.flightTitle, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        Text("${t.flightCode}: ${servicio.codigoVuelo}", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        Text("${t.flightOriginal}: ${servicio.horaVueloOriginal}", fontSize = 13.sp)
+                        LinceInputField(
+                            etiqueta = t.flightUpdatedTime,
+                            valor = horaVuelo,
+                            enCambioValor = { horaVuelo = it }
+                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(
+                                checked = vueloRetrasadoInput,
+                                onCheckedChange = { vueloRetrasadoInput = it }
+                            )
+                            Text(t.flightDelayed, fontSize = 13.sp)
+                        }
+                        if (vueloRetrasadoInput) {
+                            LinceInputField(
+                                etiqueta = t.flightDelayReason,
+                                valor = motivoVuelo,
+                                enCambioValor = { motivoVuelo = it }
+                            )
+                        }
+                        if (servicio.vueloRetrasado) {
+                            Text(
+                                "${t.flightDelayed}: ${servicio.motivoRetrasoVuelo}",
+                                fontSize = 13.sp,
+                                color = MaterialTheme.colorScheme.error,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                        BotonSecundario(
+                            texto = t.flightUpdate,
+                            onClick = {
+                                vm.actualizarVuelo(
+                                    servicioId = servicio.id,
+                                    codigoVuelo = servicio.codigoVuelo,
+                                    horaVueloOriginal = servicio.horaVueloOriginal,
+                                    horaVueloActualizada = horaVuelo,
+                                    vueloRetrasado = vueloRetrasadoInput,
+                                    motivoRetrasoVuelo = motivoVuelo
+                                )
+                            }
+                        )
+                    }
+                }
+            }
+
+            LinceCard(modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(t.bitacoraTitle, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        CategoriaBitacora.values().forEach { categoria ->
+                            FilterChip(
+                                selected = categoriaBitacora == categoria,
+                                onClick = { categoriaBitacora = categoria },
+                                label = { Text(categoria.name.lowercase().replace('_', ' ')) }
+                            )
+                        }
+                    }
+                    LinceInputField(
+                        etiqueta = t.bitacoraDescription,
+                        valor = descripcionBitacora,
+                        enCambioValor = {
+                            descripcionBitacora = it
+                            errorBitacora = null
+                        },
+                        singleLine = false,
+                        minLines = 2,
+                        error = errorBitacora != null,
+                        mensajeError = errorBitacora
+                    )
+                    LinceInputField(
+                        etiqueta = t.bitacoraEvidence,
+                        valor = evidenciaBitacora,
+                        enCambioValor = { evidenciaBitacora = it }
+                    )
+                    BotonPrincipal(
+                        texto = t.bitacoraRegister,
+                        onClick = {
+                            if (descripcionBitacora.trim().length < 5) {
+                                errorBitacora = t.bitacoraDescription
+                            } else {
+                                vm.registrarBitacora(
+                                    servicioId = servicio.id,
+                                    categoria = categoriaBitacora,
+                                    descripcion = descripcionBitacora,
+                                    evidencia = evidenciaBitacora.ifBlank { null }
+                                )
+                                descripcionBitacora = ""
+                                evidenciaBitacora = ""
+                                errorBitacora = null
+                            }
+                        }
+                    )
+                    val bitacorasServicio = vm.registrosDe(servicio.id)
+                        .filter { it.tipo == TipoRegistro.BITACORA }
+                    Text(t.registrosTitle, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    if (bitacorasServicio.isEmpty()) {
+                        Text(t.bitacoraEmpty, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    } else {
+                        bitacorasServicio.forEach { registro ->
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    "${registro.categoria} · ${registro.autorNombre}",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                Text(registro.descripcion, fontSize = 13.sp)
+                                if (!registro.evidencia.isNullOrBlank()) {
+                                    Text(registro.evidencia.orEmpty(), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                            HorizontalDivider()
+                        }
+                    }
+                    BotonSecundario(
+                        texto = t.prepareEmail,
+                        onClick = {
+                            datosCorreo = vm.datosCorreo(servicio.id)
+                            correoDialogo = datosCorreo != null
+                        }
+                    )
+                }
+            }
+
             if (servicio.inicioEn == null) {
                 LinceInputField(
                     etiqueta = t.startLocation,
@@ -381,7 +529,7 @@ fun EjecucionScreen(
                         }
                     }
                 )
-            } else if (servicio.estado == EstadoServicio.CONFIRMADA && servicio.inicioEn == null) {
+            } else if ((servicio.estado == EstadoServicio.CONFIRMADA || servicio.estado == EstadoServicio.MODIFICADA) && servicio.inicioEn == null) {
                 Text(
                     if (!ahora.isBefore(inicioPermitido)) t.locationRequired else
                         t.checkinEnabled(horaMinuto(servicio.inicioProgramado.minusMinutes(15))),
@@ -449,7 +597,7 @@ fun EjecucionScreen(
                 )
             }
 
-            if (servicio.estado == EstadoServicio.COMPLETADA) {
+            if (servicio.estado == EstadoServicio.COMPLETADA || servicio.estado == EstadoServicio.FINALIZADA) {
                 Text(
                     t.serviceCompleted,
                     fontSize = 13.sp,
@@ -458,6 +606,33 @@ fun EjecucionScreen(
                 )
             }
         }
+    }
+
+    if (correoDialogo && datosCorreo != null && servicio != null) {
+        val datos = datosCorreo!!
+        AlertDialog(
+            onDismissRequest = { correoDialogo = false },
+            title = { Text(t.emailPreview) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(datos.destinatario, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Text(datos.asunto, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Text(datos.cuerpo, fontSize = 12.sp)
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        vm.registrarAvisoCorreo(servicio.id, datos)
+                        enviarCorreo(contexto, datos)
+                        correoDialogo = false
+                    }
+                ) { Text(t.sendEmail) }
+            },
+            dismissButton = {
+                TextButton(onClick = { correoDialogo = false }) { Text(t.cancel) }
+            }
+        )
     }
 }
 
@@ -609,3 +784,23 @@ private fun Hito(titulo: String, detalle: String, completado: Boolean) {
 
 private fun formatoCoordenada(valor: Double): String =
     String.format(Locale.US, "%.5f", valor)
+
+private fun enviarCorreo(contexto: android.content.Context, datos: DatosCorreo) {
+    val uri = Uri.parse(
+        "mailto:" + Uri.encode(datos.destinatario) +
+            "?subject=" + Uri.encode(datos.asunto) +
+            "&body=" + Uri.encode(datos.cuerpo)
+    )
+    val directo = Intent(Intent.ACTION_SENDTO, uri)
+    try {
+        contexto.startActivity(directo)
+    } catch (_: ActivityNotFoundException) {
+        val alternativo = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_EMAIL, arrayOf(datos.destinatario))
+            putExtra(Intent.EXTRA_SUBJECT, datos.asunto)
+            putExtra(Intent.EXTRA_TEXT, datos.cuerpo)
+        }
+        contexto.startActivity(Intent.createChooser(alternativo, datos.asunto))
+    }
+}

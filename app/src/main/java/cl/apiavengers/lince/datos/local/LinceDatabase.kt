@@ -13,15 +13,17 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         AgendaImportadaEntity::class,
         EstadoServicioEntity::class,
         PerfilEntity::class,
-        OperacionPendienteEntity::class
+        OperacionPendienteEntity::class,
+        RegistroOperativoEntity::class
     ],
-    version = 7,
+    version = 8,
     exportSchema = true
 )
 abstract class LinceDatabase : RoomDatabase() {
     abstract fun estadoDao(): EstadoDao
     abstract fun disponibilidadDao(): DisponibilidadDao
     abstract fun operacionPendienteDao(): OperacionPendienteDao
+    abstract fun registroOperativoDao(): RegistroOperativoDao
 
     companion object {
         val MIGRACION_1_2 = object : Migration(1, 2) {
@@ -120,6 +122,7 @@ abstract class LinceDatabase : RoomDatabase() {
                 LinceDatabase::class.java,
                 "lince.db"
             ).addMigrations(MIGRACION_1_2, MIGRACION_2_3, MIGRACION_3_4, MIGRACION_4_5, MIGRACION_5_6, MIGRACION_6_7)
+                .fallbackToDestructiveMigration()
                 .build().also { instancia = it }
         }
     }

@@ -8,28 +8,23 @@ object DatosPrueba {
 
     val usuarios = listOf(
         Usuario(
-            "DRV-001", "Álvaro Figueroa Molina", "conductor.demo", "conductor@gmail.com", Rol.TRANSPORTISTA,
+            "DRV-001", "Carlos Vega (Demo Transfer)", "conductor.demo", "transfer.demo@example.com", Rol.TRANSPORTISTA,
             "+56 9 1234 5678", Disponibilidad.DISPONIBLE, "Aeropuerto Arturo Merino Benítez (SCL)",
             listOf(Idioma.ESPANOL, Idioma.INGLES)
         ),
         Usuario(
-            "GUI-002", "Álvaro Figueroa Molina", "guia.demo", "guia@gmail.com", Rol.GUIA,
+            "GUI-002", "Lucía Soto (Demo Guía)", "guia.demo", "guia.demo@example.com", Rol.GUIA,
             "+56 9 8765 4321", Disponibilidad.EN_SERVICIO, "Puerto Montt (El Tepual)",
             listOf(Idioma.ESPANOL, Idioma.INGLES)
         ),
         Usuario(
-            "COO-003", "Camila Coordinadora", "coordinador.demo", "coordinador@gmail.com", Rol.COORDINADOR,
+            "COO-003", "Sofía Paredes (Demo Coord.)", "coordinador.demo", "coordinacion.demo@example.com", Rol.COORDINADOR,
             "+56 9 1111 2222", Disponibilidad.DISPONIBLE, "Llanquihue",
             listOf(Idioma.ESPANOL, Idioma.INGLES)
         ),
         Usuario(
-            "DRV-002", "Diego Ruta", "conductor2.demo", "diego.ruta@gmail.com", Rol.TRANSPORTISTA,
+            "DRV-002", "Diego Ruta (Demo Transfer 2)", "conductor2.demo", "transfer2.demo@example.com", Rol.TRANSPORTISTA,
             "+56 9 3333 4444", Disponibilidad.NO_DISPONIBLE, "Maipú",
-            listOf(Idioma.ESPANOL)
-        ),
-        Usuario(
-            "PAJ-001", "Pedro Pasajero", "pasajero.demo", "pasajero@gmail.com", Rol.PASAJERO,
-            "+56 9 5555 5555", Disponibilidad.DISPONIBLE, "Centro Histórico",
             listOf(Idioma.ESPANOL)
         )
     )
@@ -117,7 +112,7 @@ object DatosPrueba {
                 hotelRecogida = "Hotel Oriente", tarifa = 30_000, pasajeros = 1,
                 resenaHistorica = "Traslado nocturno; confirmar vuelo y terminal antes de salir."
             )
-        ).map(::conGeocerca)
+        ).map(::conGeocerca).map(::conDemostracion)
     }
 
     fun historial(hoy: LocalDate): List<Servicio> {
@@ -180,7 +175,71 @@ object DatosPrueba {
                 inicioPor = "DRV-001", ubicacionInicio = "Aeropuerto Arturo Merino Benítez (SCL)", puntaje = 4,
                 calificadoPor = "COO-003", calificadoEn = sello(hoy.minusDays(6), "23:30")
             )
-        ).map(::conGeocerca)
+        ).map(::conGeocerca).map(::conDemostracion)
+    }
+
+    private data class VueloDemo(
+        val codigo: String,
+        val original: String,
+        val actual: String,
+        val retrasado: Boolean = false,
+        val motivo: String = ""
+    )
+
+    private val vuelosDemo = mapOf(
+        "LIN-006" to VueloDemo("SB-2201", "07:00", "07:00"),
+        "LIN-010" to VueloDemo("SB-2207", "18:00", "18:00"),
+        "LIN-101" to VueloDemo("SB-2101", "09:00", "09:20", true, "Espera de equipaje en bodega"),
+        "LIN-106" to VueloDemo("SB-2115", "22:00", "22:00")
+    )
+
+    private val conjuntosPasajeros = listOf(
+        listOf(
+            PasajeroFicticio("Ana Ríos (Demo)", listOf(Idioma.ESPANOL)),
+            PasajeroFicticio("Luis Marín (Demo)", listOf(Idioma.ESPANOL, Idioma.INGLES)),
+            PasajeroFicticio("Marta Peña (Demo)", listOf(Idioma.ESPANOL)),
+            PasajeroFicticio("Tomás Ferrer (Demo)", listOf(Idioma.INGLES))
+        ),
+        listOf(
+            PasajeroFicticio("Elena Bravo (Demo)", listOf(Idioma.INGLES)),
+            PasajeroFicticio("Diego Salas (Demo)", listOf(Idioma.ESPANOL)),
+            PasajeroFicticio("Rocío Vega (Demo)", listOf(Idioma.ESPANOL, Idioma.INGLES)),
+            PasajeroFicticio("Pablo Núñez (Demo)", listOf(Idioma.ESPANOL))
+        ),
+        listOf(
+            PasajeroFicticio("Sofía Lagos (Demo)", listOf(Idioma.ESPANOL)),
+            PasajeroFicticio("Bruno Costa (Demo)", listOf(Idioma.INGLES)),
+            PasajeroFicticio("Valeria Pinto (Demo)", listOf(Idioma.ESPANOL)),
+            PasajeroFicticio("Hugo Reyes (Demo)", listOf(Idioma.ESPANOL, Idioma.INGLES))
+        ),
+        listOf(
+            PasajeroFicticio("Inés Molina (Demo)", listOf(Idioma.ESPANOL, Idioma.INGLES)),
+            PasajeroFicticio("Raúl Fuentes (Demo)", listOf(Idioma.ESPANOL)),
+            PasajeroFicticio("Carla Méndez (Demo)", listOf(Idioma.INGLES)),
+            PasajeroFicticio("Nicolás Vera (Demo)", listOf(Idioma.ESPANOL))
+        )
+    )
+
+    private fun conDemostracion(servicio: Servicio): Servicio {
+        val numero = servicio.id.filter { it.isDigit() }.toIntOrNull() ?: 0
+        val cantidad = when (numero % 3) {
+            0 -> 2
+            1 -> 3
+            else -> 4
+        }
+        val pasajeros = conjuntosPasajeros[numero % conjuntosPasajeros.size].take(cantidad)
+        val conPasajeros = servicio.copy(
+            reserva = servicio.reserva.ifBlank { "RES-DEMO-$numero" },
+            pasajerosDetalle = pasajeros
+        )
+        val vuelo = vuelosDemo[servicio.id] ?: return conPasajeros
+        return conPasajeros.copy(
+            codigoVuelo = vuelo.codigo,
+            horaVueloOriginal = vuelo.original,
+            horaVueloActualizada = vuelo.actual,
+            vueloRetrasado = vuelo.retrasado,
+            motivoRetrasoVuelo = vuelo.motivo
+        )
     }
 
     private val coordenadasRecogida = mapOf(

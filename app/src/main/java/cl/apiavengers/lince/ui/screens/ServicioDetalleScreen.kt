@@ -142,6 +142,23 @@ fun ServicioDetalleScreen(
                 ChipEstadoServicio(servicio.estado)
                 Text("${t.id} ${servicio.id}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            BannerRol(estado.usuario)
+            if (servicio.vueloRetrasado) {
+                Surface(
+                    color = MaterialTheme.colorScheme.errorContainer,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        "${t.flightDelayed}: ${servicio.codigoVuelo} · ${servicio.horaVueloActualizada}" +
+                            if (servicio.motivoRetrasoVuelo.isNotBlank()) " · ${servicio.motivoRetrasoVuelo}" else "",
+                        modifier = Modifier.padding(12.dp),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onErrorContainer
+                    )
+                }
+            }
             Text(
                 servicio.titulo,
                 style = MaterialTheme.typography.headlineSmall,
@@ -188,6 +205,35 @@ fun ServicioDetalleScreen(
             if (servicio.resenaHistorica.isNotBlank()) {
                 Seccion(t.forYourTrip) {
                     Text(servicio.resenaHistorica, fontSize = 14.sp)
+                }
+            }
+
+            if (servicio.pasajerosDetalle.isNotEmpty()) {
+                Seccion(t.passengersFicticios) {
+                    servicio.pasajerosDetalle.forEach { pasajero ->
+                        FilaDato(
+                            pasajero.nombre,
+                            pasajero.idiomas.joinToString(" · ") { t.idioma(it) }
+                        )
+                    }
+                    if (servicio.reserva.isNotBlank()) {
+                        FilaDato(t.etiquetaCampo("reserva"), servicio.reserva)
+                    }
+                }
+            }
+
+            if (servicio.codigoVuelo.isNotBlank()) {
+                Seccion(t.flightTitle) {
+                    FilaDato(t.flightCode, servicio.codigoVuelo)
+                    if (servicio.horaVueloOriginal.isNotBlank()) {
+                        FilaDato(t.flightOriginal, servicio.horaVueloOriginal)
+                    }
+                    if (servicio.horaVueloActualizada.isNotBlank()) {
+                        FilaDato(t.flightUpdatedTime, servicio.horaVueloActualizada)
+                    }
+                    if (servicio.vueloRetrasado && servicio.motivoRetrasoVuelo.isNotBlank()) {
+                        FilaDato(t.flightDelayReason, servicio.motivoRetrasoVuelo)
+                    }
                 }
             }
 

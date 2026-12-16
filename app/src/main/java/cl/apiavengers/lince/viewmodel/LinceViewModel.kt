@@ -11,6 +11,7 @@ import cl.apiavengers.lince.datos.local.AlmacenEstadoRoom
 import cl.apiavengers.lince.datos.local.ColaSincronizacion
 import cl.apiavengers.lince.datos.local.LinceDatabase
 import cl.apiavengers.lince.datos.local.OperacionPendiente
+import cl.apiavengers.lince.datos.local.RepositorioRegistros
 import cl.apiavengers.lince.datos.local.TipoOperacionSync
 import cl.apiavengers.lince.datos.backend.BackendRed
 import cl.apiavengers.lince.datos.backend.LoginRequestBackend
@@ -20,14 +21,21 @@ import cl.apiavengers.lince.datos.backend.TokenAlmacen
 import cl.apiavengers.lince.datos.preferencias.Preferencias
 import cl.apiavengers.lince.datos.southbound.ProveedorDatosApi
 import cl.apiavengers.lince.datos.southbound.ProveedorDatosApiSouthbound
+import cl.apiavengers.lince.modelo.BitacoraServicio
+import cl.apiavengers.lince.modelo.CategoriaBitacora
+import cl.apiavengers.lince.modelo.CorreoAviso
+import cl.apiavengers.lince.modelo.DatosCorreo
+import cl.apiavengers.lince.modelo.EstadoBitacora
 import cl.apiavengers.lince.modelo.EstadoServicio
 import cl.apiavengers.lince.modelo.Idioma
 import cl.apiavengers.lince.modelo.LlegadaEnRevisionUi
 import cl.apiavengers.lince.modelo.LinceUiState
 import cl.apiavengers.lince.modelo.MotivoRevision
+import cl.apiavengers.lince.modelo.RegistroOperativo
 import cl.apiavengers.lince.modelo.ResultadoCheckIn
 import cl.apiavengers.lince.modelo.Rol
 import cl.apiavengers.lince.modelo.Servicio
+import cl.apiavengers.lince.modelo.TipoRegistro
 import cl.apiavengers.lince.modelo.Ubicacion
 import cl.apiavengers.lince.modelo.Usuario
 import cl.apiavengers.lince.ui.idioma.PreferenciaIdioma
@@ -62,7 +70,8 @@ class LinceViewModel(
         )
     },
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
-    private val proveedorApi: ProveedorDatosApi? = null
+    private val proveedorApi: ProveedorDatosApi? = null,
+    private val registrosProvider: (() -> RepositorioRegistros)? = null
 ) : AndroidViewModel(application) {
     constructor(application: Application) : this(
         application,
@@ -78,7 +87,8 @@ class LinceViewModel(
             )
         },
         Dispatchers.IO,
-        ProveedorDatosApiSouthbound(application)
+        ProveedorDatosApiSouthbound(application),
+        { RepositorioRegistros(LinceDatabase.obtener(application).registroOperativoDao()) }
     )
 
     private val _uiState = MutableStateFlow(LinceUiState())
@@ -247,6 +257,10 @@ class LinceViewModel(
     }
 
     fun esCoordinador(): Boolean = _uiState.value.usuario?.rol == Rol.COORDINADOR
+
+    fun esTransportista(): Boolean = _uiState.value.usuario?.rol == Rol.TRANSPORTISTA
+
+    fun esGuia(): Boolean = _uiState.value.usuario?.rol == Rol.GUIA
 
     fun esTitular(servicio: Servicio): Boolean =
         _uiState.value.usuario?.let { servicio.esTitular(it.id) } == true
@@ -459,7 +473,10 @@ fun registrarCheckIn(
     fun totalGanado(usuarioId: String): Int = (_uiState.value.servicios + _uiState.value.historial)
         .filter {
             it.esDe(usuarioId) &&
-                (it.estado == EstadoServicio.CONFIRMADA || it.estado == EstadoServicio.COMPLETADA)
+                (it.estado == EstadoServicio.CONFIRMADA ||
+                    it.estado == EstadoServicio.COMPLETADA ||
+                    it.estado == EstadoServicio.MODIFICADA ||
+                    it.estado == EstadoServicio.FINALIZADA)
         }
         .sumOf { it.tarifa }
 
@@ -476,11 +493,155 @@ fun registrarCheckIn(
 
     fun puedeIniciar(servicio: Servicio): Boolean =
         esTitular(servicio) &&
-            servicio.estado == EstadoServicio.CONFIRMADA &&
+            (servicio.estado == EstadoServicio.CONFIRMADA || servicio.estado == EstadoServicio.MODIFICADA) &&
             servicio.inicioEn == null &&
             !esCoordinador()
 
     fun esHoy(servicio: Servicio): Boolean = servicio.fecha == LocalDate.now().toString()
+
+    fun registrosDe(servicioId: String): List<RegistroOperativo> =
+        _uiState.value.registros.filter { it.servicioId == servicioId }
+
+    fun bitacoras(): List<RegistroOperativo> =
+        _uiState.value.registros.filter { it.tipo == TipoRegistro.BITACORA }
+
+    fun datosCorreo(servicioId: String): DatosCorreo? {
+        val servicio = obtenerServicio(servicioId) ?: return null
+        return CorreoAviso.generar(servicio, registrosDe(servicioId))
+    }
+
+    fun registrarBitacora(
+        servicioId: String,
+        categoria: CategoriaBitacora,
+        descripcion: String,
+        evidencia: String? = null
+    ) {
+        val usuario = _uiState.value.usuario ?: return
+        val provider = registrosProvider ?: return
+        val bitacora = try {
+            BitacoraServicio(servicioId, categoria, descripcion, evidencia)
+        } catch (problema: Exception) {
+            _uiState.update {
+                it.copy(
+                    mensaje = PreferenciaIdioma.traducir(problema.message) ?: t.msgOperationFailed,
+                    esError = true
+                )
+            }
+            return
+        }
+        viewModelScope.launch {
+            try {
+                val repositorio = obtenerRepositorio()
+                withContext(ioDispatcher) {
+                    provider().registrar(
+                        servicioId = servicioId,
+                        tipo = TipoRegistro.BITACORA,
+                        categoria = bitacora.categoria.name,
+                        descripcion = bitacora.descripcion.trim(),
+                        estado = EstadoBitacora.ABIERTA.name,
+                        autorId = usuario.id,
+                        autorNombre = usuario.nombre,
+                        autorRol = usuario.rol.name,
+                        fechaHora = LocalDateTime.now().withNano(0).toString(),
+                        evidencia = bitacora.evidenciaSimulada?.trim()?.ifBlank { null }
+                    )
+                }
+                val estado = withContext(ioDispatcher) {
+                    estadoLocal(repositorio, usuario, mensaje = t.msgBitacoraSaved)
+                }
+                _uiState.value = estado
+            } catch (cancelacion: CancellationException) {
+                throw cancelacion
+            } catch (problema: Exception) {
+                _uiState.update { it.copy(mensaje = mensajeError(problema), esError = true) }
+            }
+        }
+    }
+
+    fun actualizarVuelo(
+        servicioId: String,
+        codigoVuelo: String,
+        horaVueloOriginal: String,
+        horaVueloActualizada: String,
+        vueloRetrasado: Boolean,
+        motivoRetrasoVuelo: String = ""
+    ) {
+        val usuario = _uiState.value.usuario ?: return
+        val provider = registrosProvider
+        viewModelScope.launch {
+            try {
+                val repositorio = obtenerRepositorio()
+                withContext(ioDispatcher) {
+                    repositorio.actualizarVuelo(
+                        servicioId,
+                        codigoVuelo,
+                        horaVueloOriginal,
+                        horaVueloActualizada,
+                        vueloRetrasado,
+                        motivoRetrasoVuelo
+                    )
+                }
+                if (provider != null) {
+                    withContext(ioDispatcher) {
+                        provider().registrar(
+                            servicioId = servicioId,
+                            tipo = TipoRegistro.VUELO,
+                            categoria = "VUELO",
+                            descripcion = "Vuelo ${codigoVuelo.trim().uppercase()} · " +
+                                "${horaVueloOriginal.trim()} -> ${horaVueloActualizada.trim()}" +
+                                if (vueloRetrasado) " · retraso: ${motivoRetrasoVuelo.trim()}" else "",
+                            estado = if (vueloRetrasado) "RETRASADO" else "ACTUALIZADO",
+                            autorId = usuario.id,
+                            autorNombre = usuario.nombre,
+                            autorRol = usuario.rol.name,
+                            fechaHora = LocalDateTime.now().withNano(0).toString(),
+                            datos = "${codigoVuelo.trim().uppercase()}|${horaVueloActualizada.trim()}|$vueloRetrasado"
+                        )
+                    }
+                }
+                val estado = withContext(ioDispatcher) {
+                    estadoLocal(repositorio, usuario, mensaje = t.msgFlightUpdated)
+                }
+                _uiState.value = estado
+            } catch (cancelacion: CancellationException) {
+                throw cancelacion
+            } catch (problema: Exception) {
+                _uiState.update { it.copy(mensaje = mensajeError(problema), esError = true) }
+            }
+        }
+    }
+
+    fun registrarAvisoCorreo(servicioId: String, datos: DatosCorreo) {
+        val usuario = _uiState.value.usuario ?: return
+        val provider = registrosProvider ?: return
+        viewModelScope.launch {
+            try {
+                val repositorio = obtenerRepositorio()
+                withContext(ioDispatcher) {
+                    provider().registrar(
+                        servicioId = servicioId,
+                        tipo = TipoRegistro.AVISO_EMAIL,
+                        categoria = "AVISO",
+                        descripcion = datos.asunto,
+                        estado = "PREPARADO",
+                        autorId = usuario.id,
+                        autorNombre = usuario.nombre,
+                        autorRol = usuario.rol.name,
+                        fechaHora = LocalDateTime.now().withNano(0).toString(),
+                        datos = datos.cuerpo
+                    )
+                }
+                val estado = withContext(ioDispatcher) {
+                    estadoLocal(repositorio, usuario, mensaje = t.msgEmailPrepared)
+                }
+                _uiState.value = estado
+            } catch (cancelacion: CancellationException) {
+                throw cancelacion
+            } catch (problema: Exception) {
+                _uiState.update { it.copy(mensaje = mensajeError(problema), esError = true) }
+            }
+        }
+    }
 
     private suspend fun obtenerRepositorio(): RepositorioLince {
         repositorioLocal?.let { return it }
@@ -508,7 +669,10 @@ fun registrarCheckIn(
         ultimaSincronizacion = ultimaSincronizacion,
         conectado = conectado,
         pendientesSincronizar = pendientes,
-        sincronizando = false
+        sincronizando = false,
+        registros = registrosProvider?.let { provider ->
+            runCatching { provider().listar() }.getOrDefault(emptyList())
+        } ?: emptyList()
     )
 
     private fun accionLocal(

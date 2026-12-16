@@ -2,6 +2,7 @@ package cl.apiavengers.lince.datos
 
 import cl.apiavengers.lince.modelo.EstadoServicio
 import cl.apiavengers.lince.modelo.Idioma
+import cl.apiavengers.lince.modelo.PasajeroFicticio
 
 data class CambioServicio(
     val estado: EstadoServicio,
@@ -31,7 +32,13 @@ data class CambioServicio(
     val calificadoPor: String? = null,
     val calificadoEn: String? = null,
     val reasignadoPor: String? = null,
-    val reasignadoEn: String? = null
+    val reasignadoEn: String? = null,
+    val pasajerosDetalle: List<PasajeroFicticio> = emptyList(),
+    val codigoVuelo: String = "",
+    val horaVueloOriginal: String = "",
+    val horaVueloActualizada: String = "",
+    val vueloRetrasado: Boolean = false,
+    val motivoRetrasoVuelo: String = ""
 )
 
 data class CambioPerfil(

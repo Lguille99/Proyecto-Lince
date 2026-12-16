@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cl.apiavengers.lince.R
 import cl.apiavengers.lince.datos.DatosPrueba
+import cl.apiavengers.lince.modelo.Rol
 import cl.apiavengers.lince.ui.components.*
 import cl.apiavengers.lince.ui.idioma.IdiomaApp
 import cl.apiavengers.lince.ui.idioma.PreferenciaIdioma
@@ -196,7 +197,8 @@ fun LoginScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     HorizontalDivider()
-                    DatosPrueba.usuarios.forEachIndexed { index, usuario ->
+                    val cuentasOperativas = DatosPrueba.usuarios.filter { it.rol != Rol.PASAJERO }
+                    cuentasOperativas.forEachIndexed { index, usuario ->
                         Row(
                             modifier = Modifier.fillMaxWidth()
                                 .clip(RoundedCornerShape(12.dp))
@@ -236,7 +238,7 @@ fun LoginScreen(
                                 Text(t.loginUse, fontWeight = FontWeight.SemiBold)
                             }
                         }
-                        if (index < DatosPrueba.usuarios.lastIndex) {
+                        if (index < cuentasOperativas.lastIndex) {
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                         }
                     }

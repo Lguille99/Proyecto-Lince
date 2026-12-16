@@ -213,6 +213,36 @@ fun ResumenCoordinacionScreen(
                 }
             }
 
+            if (estado.registros.isNotEmpty()) {
+                LinceCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(t.registrosTitle, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        estado.registros.forEach { registro ->
+                            Column(
+                                modifier = Modifier.fillMaxWidth()
+                                    .clickable { onServicioClick(registro.servicioId) }
+                                    .padding(vertical = 4.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    "${registro.tipo.name} · ${registro.servicioId} · ${registro.categoria}",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                Text(registro.descripcion, fontSize = 13.sp)
+                                Text(
+                                    "${registro.autorNombre} (${registro.autorRol}) · ${selloFechaHora(registro.fechaHora)}",
+                                    fontSize = 12.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        }
+                    }
+                }
+            }
+
             BotonPrincipal(texto = t.viewAllServices, onClick = onServicios)
             BotonSecundario(texto = t.consultHistory, onClick = onHistorial)
 

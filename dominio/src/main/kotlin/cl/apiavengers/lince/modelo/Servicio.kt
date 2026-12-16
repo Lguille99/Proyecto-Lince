@@ -8,7 +8,9 @@ enum class EstadoServicio(val etiqueta: String) {
     PENDIENTE("Pendiente"),
     CONFIRMADA("Confirmada"),
     COMPLETADA("Completada"),
-    RECHAZADA("Rechazada")
+    RECHAZADA("Rechazada"),
+    MODIFICADA("Modificada"),
+    FINALIZADA("Finalizada")
 }
 
 enum class Idioma(val etiqueta: String) {
@@ -21,6 +23,11 @@ enum class Modalidad(val etiqueta: String) {
     GUIDED_SERVICE("Servicio guiado"),
     EXCURSION("Excursión")
 }
+
+data class PasajeroFicticio(
+    val nombre: String,
+    val idiomas: List<Idioma> = listOf(Idioma.ESPANOL)
+)
 
 data class Servicio(
     val id: String,
@@ -78,7 +85,13 @@ data class Servicio(
     val pasajeroNombre: String = "",
     val vehiculo: String = "",
     val notas: String = "",
-    val asignacionActualizadoEn: String? = null
+    val asignacionActualizadoEn: String? = null,
+    val pasajerosDetalle: List<PasajeroFicticio> = emptyList(),
+    val codigoVuelo: String = "",
+    val horaVueloOriginal: String = "",
+    val horaVueloActualizada: String = "",
+    val vueloRetrasado: Boolean = false,
+    val motivoRetrasoVuelo: String = ""
 ) {
     val inicioProgramado: LocalDateTime
         get() = LocalDateTime.of(LocalDate.parse(fecha), LocalTime.parse(hora))
@@ -99,6 +112,11 @@ data class Servicio(
 
     val rolRequerido: Rol
         get() = if (requiereGuia) Rol.GUIA else Rol.TRANSPORTISTA
+
+    val esServicioAeropuerto: Boolean
+        get() = codigoVuelo.isNotBlank() ||
+            destino.contains("Aeropuerto", true) ||
+            recogida.contains("Aeropuerto", true)
 }
 
 data class ResumenCoordinador(

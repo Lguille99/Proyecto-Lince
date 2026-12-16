@@ -6,6 +6,7 @@ import cl.apiavengers.lince.datos.CambioPerfil
 import cl.apiavengers.lince.datos.CambioServicio
 import cl.apiavengers.lince.modelo.EstadoServicio
 import cl.apiavengers.lince.modelo.Idioma
+import cl.apiavengers.lince.modelo.PasajeroFicticio
 
 @Entity(tableName = "estado_servicios")
 data class EstadoServicioEntity(
@@ -37,7 +38,13 @@ data class EstadoServicioEntity(
     val calificadoPor: String?,
     val calificadoEn: String?,
     val reasignadoPor: String?,
-    val reasignadoEn: String?
+    val reasignadoEn: String?,
+    val pasajerosDetalle: String = "",
+    val codigoVuelo: String = "",
+    val horaVueloOriginal: String = "",
+    val horaVueloActualizada: String = "",
+    val vueloRetrasado: Boolean = false,
+    val motivoRetrasoVuelo: String = ""
 ) {
     fun aModelo(): CambioServicio = CambioServicio(
         estado = enumSeguro(estado, EstadoServicio.PENDIENTE),
@@ -67,7 +74,13 @@ data class EstadoServicioEntity(
         calificadoPor = calificadoPor,
         calificadoEn = calificadoEn,
         reasignadoPor = reasignadoPor,
-        reasignadoEn = reasignadoEn
+        reasignadoEn = reasignadoEn,
+        pasajerosDetalle = decodificarPasajeros(pasajerosDetalle),
+        codigoVuelo = codigoVuelo,
+        horaVueloOriginal = horaVueloOriginal,
+        horaVueloActualizada = horaVueloActualizada,
+        vueloRetrasado = vueloRetrasado,
+        motivoRetrasoVuelo = motivoRetrasoVuelo
     )
 
     companion object {
@@ -100,8 +113,35 @@ data class EstadoServicioEntity(
             calificadoPor = cambio.calificadoPor,
             calificadoEn = cambio.calificadoEn,
             reasignadoPor = cambio.reasignadoPor,
-            reasignadoEn = cambio.reasignadoEn
+            reasignadoEn = cambio.reasignadoEn,
+            pasajerosDetalle = codificarPasajeros(cambio.pasajerosDetalle),
+            codigoVuelo = cambio.codigoVuelo,
+            horaVueloOriginal = cambio.horaVueloOriginal,
+            horaVueloActualizada = cambio.horaVueloActualizada,
+            vueloRetrasado = cambio.vueloRetrasado,
+            motivoRetrasoVuelo = cambio.motivoRetrasoVuelo
         )
+
+        private fun codificarPasajeros(lista: List<PasajeroFicticio>): String =
+            lista.joinToString(";;") { pasajero ->
+                pasajero.nombre + "|" + pasajero.idiomas.joinToString(",") { it.name }
+            }
+
+        private fun decodificarPasajeros(texto: String): List<PasajeroFicticio> {
+            if (texto.isBlank()) return emptyList()
+            return texto.split(";;").mapNotNull { fila ->
+                val partes = fila.split("|")
+                val nombre = partes.getOrNull(0)?.trim().orEmpty()
+                if (nombre.isBlank()) return@mapNotNull null
+                val idiomas = partes.getOrNull(1)
+                    ?.split(",")
+                    ?.filter { it.isNotBlank() }
+                    ?.map { enumSeguro(it, Idioma.ESPANOL) }
+                    ?.ifEmpty { listOf(Idioma.ESPANOL) }
+                    ?: listOf(Idioma.ESPANOL)
+                PasajeroFicticio(nombre, idiomas)
+            }
+        }
     }
 }
 

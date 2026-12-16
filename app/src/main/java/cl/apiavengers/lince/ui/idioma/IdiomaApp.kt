@@ -372,6 +372,35 @@ interface Textos {
     val msgAgendaReadFailed: String
     val msgAvailabilitySavedLocal: String
     val msgSaveFailed: String
+    val msgBitacoraSaved: String
+    val msgFlightUpdated: String
+    val msgEmailPrepared: String
+
+    val roleBannerTransfer: String
+    val roleBannerTransferHint: String
+    val roleBannerGuide: String
+    val roleBannerGuideHint: String
+    val roleBannerCoordinator: String
+    val roleBannerCoordinatorHint: String
+    val roleBannerPassenger: String
+    val roleBannerPassengerHint: String
+    val passengersFicticios: String
+    val bitacoraTitle: String
+    val bitacoraDescription: String
+    val bitacoraEvidence: String
+    val bitacoraRegister: String
+    val bitacoraEmpty: String
+    val registrosTitle: String
+    val flightTitle: String
+    val flightCode: String
+    val flightOriginal: String
+    val flightUpdatedTime: String
+    val flightDelayReason: String
+    val flightDelayed: String
+    val flightUpdate: String
+    val prepareEmail: String
+    val sendEmail: String
+    val emailPreview: String
 
     fun traducir(mensaje: String?): String?
 }
@@ -424,6 +453,8 @@ object TextosEspanol : Textos {
         EstadoServicio.CONFIRMADA -> "Confirmada"
         EstadoServicio.COMPLETADA -> "Completada"
         EstadoServicio.RECHAZADA -> "Rechazada"
+        EstadoServicio.MODIFICADA -> "Modificada"
+        EstadoServicio.FINALIZADA -> "Finalizada"
     }
 
     override fun idioma(valor: Idioma): String = when (valor) {
@@ -774,6 +805,35 @@ object TextosEspanol : Textos {
     override val msgAgendaReadFailed = "No se pudo leer tu agenda. Intenta nuevamente."
     override val msgAvailabilitySavedLocal = "Disponibilidad guardada en este dispositivo. Se sincronizará al recuperar la conexión."
     override val msgSaveFailed = "No se pudo guardar. Intenta nuevamente."
+    override val msgBitacoraSaved = "Bitácora registrada en este dispositivo."
+    override val msgFlightUpdated = "Vuelo actualizado y registrado."
+    override val msgEmailPrepared = "Aviso registrado en el historial local."
+
+    override val roleBannerTransfer = "Rol: Transfer"
+    override val roleBannerTransferHint = "Ves traslados y excursiones asignados. Registra bitácora, vuelo y correo de aviso."
+    override val roleBannerGuide = "Rol: Guía"
+    override val roleBannerGuideHint = "Ves servicios guiados asignados. Registra bitácora y reportes de la excursión."
+    override val roleBannerCoordinator = "Rol: Coordinador"
+    override val roleBannerCoordinatorHint = "Consultas todos los servicios, bitácoras, vuelos y avisos del equipo."
+    override val roleBannerPassenger = "Rol: Pasajero"
+    override val roleBannerPassengerHint = "El acceso de pasajeros no está disponible."
+    override val passengersFicticios = "Pasajeros ficticios"
+    override val bitacoraTitle = "Bitácora del servicio"
+    override val bitacoraDescription = "Descripción"
+    override val bitacoraEvidence = "Evidencia simulada (opcional)"
+    override val bitacoraRegister = "Registrar bitácora"
+    override val bitacoraEmpty = "Sin bitácoras registradas."
+    override val registrosTitle = "Bitácoras y reportes"
+    override val flightTitle = "Vuelo y retrasos"
+    override val flightCode = "Código de vuelo"
+    override val flightOriginal = "Hora original"
+    override val flightUpdatedTime = "Nueva hora"
+    override val flightDelayReason = "Motivo del retraso"
+    override val flightDelayed = "Vuelo retrasado"
+    override val flightUpdate = "Actualizar vuelo"
+    override val prepareEmail = "Preparar correo de aviso"
+    override val sendEmail = "Enviar correo"
+    override val emailPreview = "Vista previa del correo"
 
     override fun traducir(mensaje: String?): String? = mensaje
 }
@@ -826,6 +886,8 @@ object TextosIngles : Textos {
         EstadoServicio.CONFIRMADA -> "Confirmed"
         EstadoServicio.COMPLETADA -> "Completed"
         EstadoServicio.RECHAZADA -> "Rejected"
+        EstadoServicio.MODIFICADA -> "Modified"
+        EstadoServicio.FINALIZADA -> "Finished"
     }
 
     override fun idioma(valor: Idioma): String = when (valor) {
@@ -1174,6 +1236,35 @@ object TextosIngles : Textos {
     override val msgAgendaReadFailed = "Could not read your schedule. Please try again."
     override val msgAvailabilitySavedLocal = "Availability saved on this device. It will sync when the connection returns."
     override val msgSaveFailed = "Could not save. Please try again."
+    override val msgBitacoraSaved = "Log entry saved on this device."
+    override val msgFlightUpdated = "Flight updated and recorded."
+    override val msgEmailPrepared = "Notice recorded in local history."
+
+    override val roleBannerTransfer = "Role: Transfer"
+    override val roleBannerTransferHint = "You see assigned transfers and excursions. Log entries, flights and notice emails."
+    override val roleBannerGuide = "Role: Guide"
+    override val roleBannerGuideHint = "You see assigned guided services. Log entries and excursion reports."
+    override val roleBannerCoordinator = "Role: Coordinator"
+    override val roleBannerCoordinatorHint = "You can review all services, log entries, flights and team notices."
+    override val roleBannerPassenger = "Role: Passenger"
+    override val roleBannerPassengerHint = "Passenger access is not available."
+    override val passengersFicticios = "Demo passengers"
+    override val bitacoraTitle = "Service log"
+    override val bitacoraDescription = "Description"
+    override val bitacoraEvidence = "Simulated evidence (optional)"
+    override val bitacoraRegister = "Save log entry"
+    override val bitacoraEmpty = "No log entries yet."
+    override val registrosTitle = "Log entries and reports"
+    override val flightTitle = "Flight and delays"
+    override val flightCode = "Flight code"
+    override val flightOriginal = "Original time"
+    override val flightUpdatedTime = "New time"
+    override val flightDelayReason = "Delay reason"
+    override val flightDelayed = "Delayed flight"
+    override val flightUpdate = "Update flight"
+    override val prepareEmail = "Prepare notice email"
+    override val sendEmail = "Send email"
+    override val emailPreview = "Email preview"
 
     override fun traducir(mensaje: String?): String? {
         if (mensaje.isNullOrBlank()) return mensaje
