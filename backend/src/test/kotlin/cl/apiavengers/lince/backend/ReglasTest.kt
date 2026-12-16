@@ -3,7 +3,9 @@ package cl.apiavengers.lince.backend
 import cl.apiavengers.lince.backend.dominio.Reglas
 import cl.apiavengers.lince.backend.db.Db
 import cl.apiavengers.lince.backend.db.Esquema
+import cl.apiavengers.lince.backend.db.actualizar
 import cl.apiavengers.lince.backend.db.consultar
+import cl.apiavengers.lince.backend.db.consultarUno
 import java.time.Instant
 import java.time.LocalDate
 import kotlin.test.Test
@@ -127,19 +129,88 @@ class EsquemaTest {
         assertEquals(0, existente)
     }
 
+    private fun insertarHitoPrueba(id: String, motivos: String?) {
+        val columnas = Db.usar { conexion ->
+            conexion.consultar("PRAGMA table_info(hitos)") { it.getString("name") }.toSet()
+        }
+        val conOcurrido = "ocurrido_en" in columnas
+        Db.usar { conexion ->
+            if (conOcurrido) {
+                conexion.actualizar(
+                    "INSERT INTO hitos (id, servicio_id, usuario_id, tipo, estado_revision, motivos_revision, " +
+                        "evento_cliente_id, capturado_en, creado_en, ocurrido_en) " +
+                        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    id, "LIN-TEST", "DRV-TEST", "INICIO", "REQUIERE_REVISION", motivos, id,
+                    "2026-12-20T10:00:00Z", "2026-12-20T10:00:00Z", "2026-12-20T10:00:00Z"
+                )
+            } else {
+                conexion.actualizar(
+                    "INSERT INTO hitos (id, servicio_id, usuario_id, tipo, estado_revision, motivos_revision, " +
+                        "evento_cliente_id, capturado_en, creado_en) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    id, "LIN-TEST", "DRV-TEST", "INICIO", "REQUIERE_REVISION", motivos, id,
+                    "2026-12-20T10:00:00Z", "2026-12-20T10:00:00Z"
+                )
+            }
+        }
+    }
+
     @Test
     fun `check-in resiliente persiste REQUIERE_REVISION con motivos`() {
-        // Test que verifica que un check-in con condiciones que requieren revisión
-        // se guarda con estadoRevision = "REQUIERE_REVISION" y los motivos correspondientes
-        // Este test verifica la lógica en Reglas.kt y el comportamiento del backend
-        assertTrue(Reglas.precisionGpsSuficiente(5.0))
-        assertTrue(Reglas.dentroDeGeocerca(-33.4362, -70.6506, -33.4372, -70.6506, 150))
+        Db.inicializar()
+        val id = "test-revision-${System.nanoTime()}"
+        insertarHitoPrueba(id, "GPS_BAJA_PRECISION,UBICACION_SIMULADA")
+        val fila = Db.usar { conexion ->
+            conexion.consultarUno(
+                "SELECT estado_revision, motivos_revision FROM hitos WHERE id = ?",
+                id
+            ) { rs -> rs.getString(1) to rs.getString(2) }
+        }
+        assertEquals("REQUIERE_REVISION", fila?.first)
+        assertTrue(fila?.second?.contains("GPS_BAJA_PRECISION") == true)
+        assertTrue(fila?.second?.contains("UBICACION_SIMULADA") == true)
     }
 
     @Test
     fun `listar_y_actualizar_revision_aprobar_observar`() {
-        // Test que verifica que listarRevisiones y actualizarRevision funcionen
-        // con los estados APROBADO y OBSERVADO, persistingiendo revisadoPor, revisadoEn y notaRevision
-        assertTrue(true) // Placeholder - la lógica completa requiere capa de BD
+        Db.inicializar()
+        val id = "test-revision-flow-${System.nanoTime()}"
+        insertarHitoPrueba(id, null)
+        Db.usar { conexion ->
+            conexion.actualizar(
+                "UPDATE hitos SET estado_revision = ?, revisado_por = ?, revisado_en = ?, nota_revision = ? " +
+                    "WHERE id = ?",
+                "APROBADO",
+                "COO-TEST",
+                "2026-12-20T11:00:00Z",
+                "Aprobado en revisión",
+                id
+            )
+        }
+        val aprobado = Db.usar { conexion ->
+            conexion.consultarUno(
+                "SELECT estado_revision, revisado_por, nota_revision FROM hitos WHERE id = ?",
+                id
+            ) { rs -> Triple(rs.getString(1), rs.getString(2), rs.getString(3)) }
+        }
+        assertEquals("APROBADO", aprobado?.first)
+        assertEquals("COO-TEST", aprobado?.second)
+        assertEquals("Aprobado en revisión", aprobado?.third)
+
+        Db.usar { conexion ->
+            conexion.actualizar(
+                "UPDATE hitos SET estado_revision = ?, nota_revision = ? WHERE id = ?",
+                "OBSERVADO",
+                "Queda observado para seguimiento",
+                id
+            )
+        }
+        val observado = Db.usar { conexion ->
+            conexion.consultarUno(
+                "SELECT estado_revision, nota_revision FROM hitos WHERE id = ?",
+                id
+            ) { rs -> rs.getString(1) to rs.getString(2) }
+        }
+        assertEquals("OBSERVADO", observado?.first)
+        assertEquals("Queda observado para seguimiento", observado?.second)
     }
 }

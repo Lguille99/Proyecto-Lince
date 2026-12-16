@@ -1,9 +1,11 @@
 package cl.apiavengers.lince
 
 import cl.apiavengers.lince.datos.AlmacenEstadoMemoria
+import cl.apiavengers.lince.datos.DatosPrueba
 import cl.apiavengers.lince.datos.RepositorioLince
 import cl.apiavengers.lince.modelo.EstadoServicio
 import cl.apiavengers.lince.modelo.Idioma
+import cl.apiavengers.lince.modelo.Rol
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
@@ -95,7 +97,9 @@ class RepositorioLinceTest {
         val historial = repo.consultarHistorial()
         assertEquals(6, historial.size)
         assertTrue(historial.all {
-            it.estado == EstadoServicio.COMPLETADA || it.estado == EstadoServicio.RECHAZADA
+            it.estado == EstadoServicio.COMPLETADA ||
+                it.estado == EstadoServicio.RECHAZADA ||
+                it.estado == EstadoServicio.FINALIZADA
         })
     }
 
@@ -199,7 +203,7 @@ class RepositorioLinceTest {
         assertTrue(repo.consultarServicios().any { it.id == "LIN-009" })
         repo.registrarCheckOut("LIN-009", "Término sin novedades")
         val terminado = repo.obtenerServicioPorId("LIN-009")
-        assertEquals(EstadoServicio.COMPLETADA, terminado.estado)
+        assertEquals(EstadoServicio.FINALIZADA, terminado.estado)
         assertNotNull(terminado.terminoEn)
         assertFalse(repo.consultarServicios().any { it.id == "LIN-009" })
         assertTrue(repo.consultarHistorial().any { it.id == "LIN-009" })
@@ -289,5 +293,58 @@ class RepositorioLinceTest {
         assertEquals(listOf("LIN-010"), repo.consultarAgendaDelDia().map { it.id })
         repo.iniciarSesion("coordinador.demo", "Lince123")
         assertEquals(listOf("LIN-009", "LIN-010"), repo.consultarAgendaDelDia().map { it.id }.sorted())
+    }
+
+    @Test fun cincoEstadosOperativosDisponibles() {
+        val estados = EstadoServicio.values().map { it.name }.toSet()
+        assertEquals(
+            setOf("PENDIENTE", "CONFIRMADA", "RECHAZADA", "MODIFICADA", "FINALIZADA", "COMPLETADA"),
+            estados
+        )
+    }
+
+    @Test fun datosDemoSinPasajeroSinGmailYConDatosFicticios() {
+        assertFalse(DatosPrueba.usuarios.any { it.rol == Rol.PASAJERO })
+        assertTrue(DatosPrueba.usuarios.none { it.correo.endsWith("@gmail.com", true) })
+        assertTrue(DatosPrueba.usuarios.all { it.correo.endsWith("@example.com", true) })
+        assertFailsWith<IllegalArgumentException> { repo().iniciarSesion("pasajero.demo", "Lince123") }
+    }
+
+    @Test fun serviciosDemoIncluyenPasajerosFicticiosYReserva() {
+        val repo = repo()
+        repo.iniciarSesion("coordinador.demo", "Lince123")
+        val servicios = repo.consultarServicios() + repo.consultarHistorial()
+        assertTrue(servicios.isNotEmpty())
+        servicios.forEach { servicio ->
+            assertTrue(servicio.reserva.startsWith("RES-DEMO-"), "${servicio.id} sin reserva")
+            assertTrue(servicio.pasajerosDetalle.size in 2..4, "${servicio.id} sin pasajeros")
+            assertTrue(servicio.pasajerosDetalle.all { it.nombre.isNotBlank() })
+        }
+    }
+
+    @Test fun actualizarVueloValidaYCambiaAModificada() {
+        val repo = repo()
+        repo.iniciarSesion("conductor2.demo", "Lince123")
+        assertFailsWith<IllegalArgumentException> {
+            repo.actualizarVuelo("LIN-006", "SB-2201", "7:00", "08:15", false)
+        }
+        assertFailsWith<IllegalArgumentException> {
+            repo.actualizarVuelo("LIN-006", "SB-2201", "07:00", "08:15", true, "  ")
+        }
+        repo.actualizarVuelo("LIN-006", "SB-2201", "07:00", "08:15", true, "Tráfico aéreo")
+        val servicio = repo.obtenerServicioPorId("LIN-006")
+        assertEquals(EstadoServicio.MODIFICADA, servicio.estado)
+        assertEquals("08:15", servicio.horaVueloActualizada)
+        assertTrue(servicio.vueloRetrasado)
+        assertEquals("Tráfico aéreo", servicio.motivoRetrasoVuelo)
+        assertTrue(repo.consultarServicios().any { it.id == "LIN-006" })
+    }
+
+    @Test fun actualizarVueloExigeServicioAeropuerto() {
+        val repo = repo()
+        repo.iniciarSesion("conductor.demo", "Lince123")
+        assertFailsWith<IllegalArgumentException> {
+            repo.actualizarVuelo("LIN-001", "SB-1", "08:00", "08:00", false)
+        }
     }
 }
